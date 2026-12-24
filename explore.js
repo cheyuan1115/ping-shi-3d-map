@@ -402,9 +402,10 @@ function enterTool(next){
  refreshMode()
 }
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
-function addPriceRow(name,place){
+let priceSort='median'
+function addPriceRow(name,place,no){
  const s=priceStats(name),house=houses.has(name),row=document.createElement('button')
- row.innerHTML='<span>'+name+(area==='pingshi'?' '+tenureTag(name):'')+'</span><b>'+(house?wan(s.total):s.median.toFixed(1))+'</b><small>'+s.count+' 筆</small>'
+ row.innerHTML='<small style="min-width:16px">'+no+'</small><span>'+name+(area==='pingshi'?' '+tenureTag(name):'')+'</span><b>'+(priceSort==='total'?wan(s.total):s.median.toFixed(1))+'</b><small>'+(priceSort==='total'?s.median.toFixed(1)+'／坪':wan(s.total)+' 萬')+'<br>'+s.count+' 筆</small>'
  row.onclick=()=>{
   const i=projects.findIndex(p=>p[0]===name)
   if(!standing(i))setYear(2033)
@@ -416,12 +417,20 @@ function listPrices(){
  const names=Object.keys(sales).filter(name=>projectArea(projects.findIndex(p=>p[0]===name))===area)
  const flats=document.querySelector('#priceList'),rows=document.querySelector('#houseList')
  flats.textContent=rows.textContent=''
+ const byPrice=(a,b)=>priceStats(b)[priceSort]-priceStats(a)[priceSort],what=priceSort==='total'?'每戶總價中位數（萬元）':'每坪中位數（萬元）'
+ document.querySelector('#flatTitle').textContent='大樓｜'+what
+ document.querySelector('#houseTitle').textContent='透天｜'+what
  listProgress()
- for(const name of names.filter(n=>!houses.has(n)).sort((a,b)=>priceStats(b).median-priceStats(a).median))addPriceRow(name,flats)
- for(const name of names.filter(n=>houses.has(n)).sort((a,b)=>priceStats(b).total-priceStats(a).total))addPriceRow(name,rows)
+ for(const [i,name] of names.filter(n=>!houses.has(n)).sort(byPrice).entries())addPriceRow(name,flats,i+1)
+ for(const [i,name] of names.filter(n=>houses.has(n)).sort(byPrice).entries())addPriceRow(name,rows,i+1)
  document.querySelector('#houses').hidden=area==='pingshi'
  document.querySelector('#flatNote').hidden=area!=='pingshi'
  document.querySelector('#blockNote').hidden=area==='pingshi'
+}
+for(const b of document.querySelectorAll('[data-sort]'))b.onclick=()=>{
+ priceSort=b.dataset.sort
+ for(const c of document.querySelectorAll('[data-sort]'))c.setAttribute('aria-pressed',String(c===b))
+ listPrices()
 }
 listPrices()
 const sunArea=areaChanged

@@ -30,15 +30,34 @@
    const [price,sum,area,n]=d[key]
    return '<tr><td>'+label+(n&&n<enough?'<br><small>樣本少</small>':'')+'</td><td>'+unit(price)+place(key,0)+'</td><td>'+total(sum)+place(key,1)+'</td><td>'+(n?area.toFixed(1):'－')+'</td><td>'+n.toLocaleString()+'</td></tr>'
   }
-  const projects=(title,rows)=>rows.length?'<p><b style="font-size:15px">'+title+'</b></p><table class="dense"><tr><th>案名</th><th>近1年／累計</th><th>單價</th><th>總價</th><th>最近簽約</th></tr>'+rows.map(t=>'<tr><td style="white-space:normal">'+cell(t[0])+(t[5]?'<br><small>透天</small>':'')+'</td><td>'+t[2]+'／'+t[1]+'</td><td>'+unit(t[3])+'</td><td>'+total(t[4])+'</td><td>'+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</td></tr>').join('')+'</table>':''
   details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+
    '<table class="dense"><tr><th>近 1 年中位數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th><th>坪數</th><th>筆數</th></tr>'+line('預售大樓','new')+line('成屋大樓','flat')+line('成屋透天','house')+'</table>'+
    (d.years.length?'<table class="dense"><tr><th>預售簽約年</th>'+d.years.map(y=>'<th>'+y[0]+'</th>').join('')+'</tr><tr><td>筆數</td>'+d.years.map(y=>'<td>'+y[1].toLocaleString()+'</td>').join('')+'</tr></table>':'')+
    (inside[name]?'<p>已有細部地圖：</p>'+inside[name].map(a=>'<button class="go" data-go="'+a+'">'+areas[a].title.split(' ')[0]+'</button>').join(''):'')+
-   projects('預售：近 1 年登錄最多',d.top.filter(t=>t[2]).sort((a,b)=>b[2]-a[2]).slice(0,8))+
-   projects('預售：2023 年起累計最多',d.top.slice(0,12))+
-   '<small>單價已扣車位，總價含車位，坪數為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。累計多、近 1 年少，可能是賣完了，也可能是賣不動，登錄資料分不出來。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+   (d.top.length?'<p><b style="font-size:15px">預售建案排行</b><br>2023 年起 '+d.projects+' 案，點欄位換排序</p><table class="dense" id="projectRank"><thead></thead><tbody></tbody></table>':'')+
+   '<small>單價已扣車位，總價含車位，都是中位數，坪數為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。累計多、近 1 年少，可能是賣完了，也可能是賣不動，登錄資料分不出來。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
   openDetails()
+  const box=details.querySelector('#projectRank')
+  // Columns: price per ping, total, contracts in the last year, contracts since 2023
+  const columns=[['單價',3],['總價',4],['近1年',2],['累計',1]]
+  let order=3
+  const draw=()=>{
+   box.tHead.innerHTML='<tr><th></th><th>案名</th>'+columns.map(([h,c])=>'<th><button data-c="'+c+'" aria-pressed="'+(c===order)+'">'+h+(c===order?'▼':'')+'</button></th>').join('')+'</tr>'
+   for(const b of box.querySelectorAll('button'))b.onclick=()=>{
+    order=Number(b.dataset.c)
+    draw()
+   }
+   // Prices of houses include the land, so they follow the flats
+   const rows=[...d.top].sort((a,b)=>(order>2?a[5]-b[5]:0)||b[order]-a[order]||b[1]-a[1])
+   let no=0,last=0
+   box.tBodies[0].innerHTML=rows.map(t=>{
+    const head=order>2&&t[5]!==last?'<tr><td colspan="6"><small>透天，單價含土地價值，另外排名</small></td></tr>':''
+    if(head)no=0
+    last=t[5]
+    return head+'<tr><td>'+(t[order]?++no:'－')+'</td><td style="white-space:normal">'+cell(t[0])+(t[5]?'<small>透天</small>':'')+'<small>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</small></td>'+columns.map(([,c])=>'<td'+(c===order?' class="on"':'')+'>'+(c===3?unit(t[3]):c===4?total(t[4]):t[c])+'</td>').join('')+'</tr>'
+   }).join('')
+  }
+  if(box)draw()
   for(const b of details.querySelectorAll('[data-go]'))b.onclick=()=>openArea(b.dataset.go)
  }
  function fill(){

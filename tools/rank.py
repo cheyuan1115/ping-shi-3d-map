@@ -106,10 +106,9 @@ def table(rows, through):
             house = sum(r['型態'] == '透天' for r in part) * 2 > len(part)
             p = line(good(part, '透天' if house else '大樓'))
             top.append([name, len(part), sum(r['日期'] > year for r in part), p[0], p[1], int(house), int(newest[:3]) * 100 + 191100 + int(newest[3:5])])
-        shown = sorted({t[0] for t in top[:12]} | {t[0] for t in sorted(top, key=lambda t: -t[2])[:8] if t[2]})
         out[d] = {'pre': len(pre), 'preYear': len(recent), 'projects': len(groups), 'done': len(done),
                   'new': line(good(recent, '大樓')), 'flat': line(good(done, '大樓')), 'house': line(good(done, '透天')),
-                  'years': [[y, years[y]] for y in sorted(years)], 'top': [t for t in top if t[0] in shown]}
+                  'years': [[y, years[y]] for y in sorted(years)], 'top': top}
     return out
 
 
