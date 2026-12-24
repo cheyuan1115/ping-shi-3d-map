@@ -90,9 +90,9 @@ const registered={
  '祥閤VII':15,
  '鄉景平實苑':11,
  '裕敬五街 5～11 號':16,
- '裕義路 266～282 號':9,
+ '裕義路 266～282 號':30,
  '裕義路 738 號':8,
- '裕孝三街 20、22 號':6,
+ '裕孝三街 20、22 號':12,
  '希建築8':8,
  '裕永路 7、9 號':11,
  '裕永一街 37～47 號':5,
@@ -100,11 +100,11 @@ const registered={
  '裕孝路 92～98 號':5,
  '裕和五街 125～131 號':4,
  '裕文路 239～265 號':14,
- '裕義路 532～546 號':5,
+ '裕義路 532～546 號':20,
  '裕敬路 81～87 號':4,
  '裕敬路 282～292 號':4,
  '裕華一街 28、30 號':4,
- '裕孝路 698～706 號':8
+ '裕孝路 698～706 號':33
 }
 // Completed homes sold in each Huweiliao block since 2021. Row: address, type, year and month, price per ping, floor area (ping),
 // land (ping), total (10,000 TWD), year built, reason when left out of the medians.

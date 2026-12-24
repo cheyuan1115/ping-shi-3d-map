@@ -241,6 +241,10 @@ def build(rows):
                 add(name, row, '', (row['棟及號'], row['移轉層次']))
         else:
             add(name, row, (row['棟及號'] or '?')[0], (row['棟及號'], row['移轉層次']))
+    # Homes sold before this file starts (2021), so that older communities are not undercounted
+    for name, c in COMMUNITIES.items():
+        if c.get('before'):
+            units[name] = c['before'] + [short_address(r['土地位置建物門牌']) + re.sub(r'^.*?號(之\d+)?', '', r['土地位置建物門牌'].translate(NARROW)) for r in finished[name]]
     for table in (sales, aside):
         for name in table:
             table[name].sort(key=lambda r: r[2])

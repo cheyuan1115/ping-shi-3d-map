@@ -56,6 +56,7 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 #areas{display:flex;border:1px solid #b9d0de;border-radius:9px;overflow:hidden}#transit #areas button{border:0;border-radius:0;color:#e8f3fa;text-decoration:none}#transit #areas button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}
 #transit button[hidden],#legend button[hidden]{display:none}#houses{margin-top:12px}.tool{max-height:calc(100vh - 230px);overflow:auto;color-scheme:dark}#houses>b{font-size:15px}
 @media(max-width:720px){.tool{max-height:32vh}}article{color-scheme:dark}article .allsales{float:none}article .dense{font-size:13px}article .dense td:last-child,article .dense td:first-child{white-space:nowrap}article .dense small{margin:0;font-size:11px}
+#views{display:flex;gap:5px;margin-bottom:8px}.tool #views button{display:block;flex:1;margin:0;text-align:center;padding:5px}.tool #views button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}.tool .group{margin:10px 0 2px;font-size:13px;color:#ffe6a9}.tool .sell{flex-wrap:wrap}.tool .sell .meter{flex:1 0 100%;height:5px;margin:0}
 </style>
 <div id="labels"></div>
 <header><b>平實園區 · 建築模型</b><small>長寬與棟位估算｜點建築看尺寸</small></header>
@@ -73,13 +74,15 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 <div><output></output><label><input id="sunHeat" type="checkbox"> 整天時數</label></div>
 <p class="scale"><span>0</span><i></i><span>10 小時以上</span></p>
 </section><section id="pricePanel" class="tool" aria-label="實價登錄" hidden>
-<b>每坪中位數（萬元）</b><div id="priceList"></div>
+<div id="views" role="group" aria-label="顯示內容"><button data-view="price" aria-pressed="true">行情</button><button data-view="sell" aria-pressed="false">銷售狀況</button></div>
+<div id="priceView"><b>每坪中位數（萬元）</b><div id="priceList"></div>
 <p class="scale"><span>25</span><i class="warm"></i><span>70</span></p>
 <div id="houses" hidden><b>透天｜每戶總價中位數（萬元）</b><div id="houseList"></div>
 <p class="scale"><span>1,500</span><i class="warm"></i><span>5,500</span></p></div>
-<small><span id="blockNote" hidden>點任一街廓可看 2021 年起逐筆成交，街廓顏色為透天總價中位數。</span>大樓樓面顏色為該樓層成交中位數，灰色沒有登錄。<span id="flatNote">國城寳實分棟計算，其他為全案合計。</span><span id="through"></span></small>
+<small><span id="blockNote" hidden>點任一街廓可看 2021 年起逐筆成交，街廓顏色為透天總價中位數。</span>大樓樓面顏色為該樓層成交中位數，灰色沒有登錄。<span id="flatNote">國城寳實分棟計算，其他為全案合計。</span><span id="through"></span></small></div>
+<div id="sellView" hidden><b>已登錄成交的戶數比例</b><p class="scale"><span>0%</span><i class="warm"></i><span>100%</span></p><div id="sellList"></div><small>總戶數含店面，來源見各案說明。已登錄是實價登錄出現過的戶數，已扣解約與同戶重複。登錄約晚 1 個月，地主保留戶也不會登錄，所以不等於實際銷售率。國城寳實不含公宅。</small></div>
 </section>
 <select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
 <nav><button id="reset">全景</button><button id="plan">正北俯視</button><button id="names">隱藏案名</button><a href="map.html">街道定位</a></nav>
 <footer>拖曳旋轉 · 右鍵平移 · 滾動縮放　<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>　虎尾寮建物輪廓：內政部國土測繪中心，高度多為假設 4 層</footer>
-<script src="three.min.js?v=20261224c"></script><script src="orbit.js?v=20261224c"></script><script src="streets.js?v=20261224c"></script><script src="projects.js?v=20261224c"></script><script src="metro.js?v=20261224c"></script><script src="zoning.js?v=20261225a"></script><script src="huwei.js?v=20261225c"></script><script src="land.js?v=20261224c"></script><script src="facilities.js?v=20261224c"></script><script src="scene.js?v=20261225c"></script><script src="sunlight.js?v=20261225a"></script><script src="prices.js?v=20261210-2355"></script><script src="explore.js?v=20261225c"></script></html>
+<script src="three.min.js?v=20261224c"></script><script src="orbit.js?v=20261224c"></script><script src="streets.js?v=20261224c"></script><script src="projects.js?v=20261224c"></script><script src="metro.js?v=20261224c"></script><script src="zoning.js?v=20261225a"></script><script src="huwei.js?v=20261224h"></script><script src="land.js?v=20261224c"></script><script src="facilities.js?v=20261224c"></script><script src="scene.js?v=20261225c"></script><script src="sunlight.js?v=20261225a"></script><script src="prices.js?v=20261210-2355"></script><script src="explore.js?v=20261224h"></script></html>

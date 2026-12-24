@@ -68,7 +68,7 @@ Object.assign(homes,huweiHomes)
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
- if(finished.has(name))return '<p><b class="lotname">戶數</b> '+h[0]+' 戶<small>'+h[2]+'。實價登錄 2021 年起出現過其中 '+registered[name]+' 戶。</small></p>'
+ if(finished.has(name))return '<p><b class="lotname">戶數</b> '+h[0]+' 戶<br><b class="lotname">有成交</b> '+(registered[name]||0)+' 戶（'+Math.round((registered[name]||0)/h[0]*100)+'%）<br><span class="meter"><i style="width:'+(registered[name]||0)/h[0]*100+'%"></i></span><small>'+h[2]+'。成交戶數含轉手的同一戶只算一次，其餘可能是未出售、建商或地主保留，無法分辨。</small></p>'
  const [units,shops,note]=h,sold=registered[name],total=units+shops,about=name==='國城寳實'?'約 ':''
  return '<p><b class="lotname">戶數</b> '+about+units.toLocaleString()+' 戶'+(shops?'，店面 '+shops+' 間':'')+
  (sold?'<br><b class="lotname">已登錄</b> '+sold+' 戶／共'+(about||' ')+total.toLocaleString()+' 戶（'+about+Math.round(sold/total*100)+'%）<br><span class="meter"><i style="width:'+sold/total*100+'%"></i></span>':'')+
@@ -281,8 +281,51 @@ function openDetails(){
 }
 
 // Shared mode handling
+// Sales progress: share of homes that appear in the registered sales
+let sellView=false
+const allSold=name=>homes[name]?(registered[name]||0)/(homes[name][0]+homes[name][1]):null
+const onlyRent=name=>tenure[name]&&tenure[name][0]==='社會住宅'
+function paintProgress(){
+ paintBlocks(false)
+ paintSkins(skin=>{
+  const name=projects[skin.index][0],share=onlyRent(name)||name==='國城寳實'&&skin.part[0]==='公宅'||!registered[name]?null:allSold(name)
+  return share===null?grey:heatColor(share)
+ },false)
+}
+function listProgress(){
+ const place=document.querySelector('#sellList'),groups=[['預售與新建',[]],['已完工',[]],['還沒有成交登錄',[]],['社會住宅，不出售',[]]]
+ projects.forEach((p,i)=>{
+  const name=p[0]
+  if(projectArea(i)!==area||!homes[name])return
+  groups[onlyRent(name)?3:!registered[name]?2:finished.has(name)?1:0][1].push([name,i])
+ })
+ place.textContent=''
+ for(const [title,items] of groups){
+  if(!items.length)continue
+  const total=items.reduce((n,[name])=>n+homes[name][0]+homes[name][1],0),sold=items.reduce((n,[name])=>n+(registered[name]||0),0)
+  place.append(Object.assign(document.createElement('p'),{className:'group',textContent:title+'｜'+(sold?sold.toLocaleString()+'／':'')+total.toLocaleString()+' 戶'}))
+  for(const [name,i] of items.sort((a,b)=>allSold(b[0])-allSold(a[0]))){
+   const row=document.createElement('button'),all=homes[name][0]+homes[name][1],n=registered[name]
+   row.className='sell'
+   row.innerHTML='<span>'+name+'</span><b>'+(n?Math.round(n/all*100)+'%':all.toLocaleString()+' 戶')+'</b>'+(n?'<small>'+n+'／'+all.toLocaleString()+' 戶</small><i class="meter"><i style="width:'+n/all*100+'%"></i></i>':'')
+   row.onclick=()=>{
+    if(!standing(i))setYear(2033)
+    showPrice(i,null,0)
+   }
+   place.append(row)
+  }
+ }
+}
+function setSellView(on){
+ sellView=on
+ document.querySelector('#priceView').hidden=on
+ document.querySelector('#sellView').hidden=!on
+ for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String((b.dataset.view==='sell')===on))
+ if(tool)refreshMode()
+}
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>setSellView(b.dataset.view==='sell')
 const tools={
- price:{button:document.querySelector('#price'),panel:document.querySelector('#pricePanel'),paint:paintPrices,title:'實價登錄 · 點建築看樓層與走勢'}
+ price:{button:document.querySelector('#price'),panel:document.querySelector('#pricePanel'),paint:()=>sellView?paintProgress():paintPrices(),title:'實價登錄 · 點建築看樓層與走勢'}
 }
 let tool=null
 const leaveSunOnly=leaveSun
@@ -351,6 +394,7 @@ function listPrices(){
  const names=Object.keys(sales).filter(name=>projectArea(projects.findIndex(p=>p[0]===name))===area)
  const flats=document.querySelector('#priceList'),rows=document.querySelector('#houseList')
  flats.textContent=rows.textContent=''
+ listProgress()
  for(const name of names.filter(n=>!houses.has(n)).sort((a,b)=>priceStats(b).median-priceStats(a).median))addPriceRow(name,flats)
  for(const name of names.filter(n=>houses.has(n)).sort((a,b)=>priceStats(b).total-priceStats(a).total))addPriceRow(name,rows)
  document.querySelector('#houses').hidden=area!=='huwei'
