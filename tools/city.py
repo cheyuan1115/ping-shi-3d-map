@@ -200,6 +200,23 @@ def build(rows, addresses, register=(), places={}):
                     continue
                 names = collections.Counter(named[k] for *_, r in group for k in [(r['交易年月日'], r['總價元'])] if k in named)
                 found.append([house, stem, group, homes, names])
+        # Every official door of each apartment building, sold or not, by shared position
+        spots, taken = collections.defaultdict(list), collections.Counter()
+        for a, (x, z, *_) in table.items():
+            spots[x, z].append(a)
+        doors = []
+        for house, stem, group, *_ in found:
+            own = set() if house else {a for *_, r in group for a in [short(r), re.sub(r'-\d+$', '', short(r))] if a in table}
+            doors.append(own)
+            taken.update(own)
+        for (house, stem, group, *_), own in zip(found, doors):
+            if house:
+                continue
+            more = set()
+            for x, z in {tuple(table[a][:2]) for a in own}:
+                more.update(a for a in spots[x, z] if not taken[a])
+            own |= more
+            taken.update(more)
         # A presale project belongs to the cluster that repeats most of its contracts
         owner = {}
         for i, (*_, names) in enumerate(found):
@@ -221,9 +238,9 @@ def build(rows, addresses, register=(), places={}):
         communities, used, points = [], set(), {}
         for i, (house, stem, group, homes, _) in enumerate(found):
             records = [record(r) for *_, r in group]
-            doors = [re.search(r'\d+(?:-\d+)?$', short(r)) for *_, r in group]
-            if not house and len({d[0] for d in doors if d}) > 1:
-                for entry, door in zip(records, doors):
+            numbers = [re.search(r'\d+(?:-\d+)?$', short(r)) for *_, r in group]
+            if not house and len({d[0] for d in numbers if d}) > 1:
+                for entry, door in zip(records, numbers):
                     if door:
                         entry[0] = '%s號%s' % (door[0], entry[0])
             name = title.get(i, (0, ''))[1]
@@ -245,8 +262,8 @@ def build(rows, addresses, register=(), places={}):
         # Official register of building management committees: names, storeys and households
         index = collections.defaultdict(list)
         for i, (house, stem, group, homes, _) in enumerate(found):
-            for x, z, r in group:
-                index[int(x // 40), int(z // 40)].append((x, z, i, short(r)))
+            for x, z, a in {(x, z, short(r)) for x, z, r in group} | {(*table[a][:2], a) for a in doors[i]}:
+                index[int(x // 40), int(z // 40)].append((x, z, i, a))
         matched, spare = collections.defaultdict(list), []
         for entry in register:
             if entry[1] != district:
@@ -307,6 +324,9 @@ def build(rows, addresses, register=(), places={}):
         keys = 'name source kind x z floors year homes sales official households height site permit'.split()
         pack = lambda c, i=None: {k: v for k, v in zip(keys, c) if v or k in ('x', 'z', 'source', 'sales')} | ({'points': points[i]} if len(points.get(i, ())) > 1 else {})
         communities = [pack(c, i) for i, c in enumerate(communities)]
+        for c, own in zip(communities, doors):
+            if own:
+                c['total'] = sum(table[a][2] for a in own)
         for c in communities:
             if c['source'] in (7, 8):
                 c['link'] = places[c['name']][3]
