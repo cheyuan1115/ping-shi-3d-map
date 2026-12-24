@@ -123,162 +123,36 @@ function openDetails(){
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{
-  exitLook()
-  sight.visible=false
   details.hidden=true
   render()
  }
  render()
 }
 
-// Views of Ping-shi Park
-const parkPoints=[]
-for(let x=-60;x<62;x+=17)for(let z=-352;z<245;z+=22)if(inside(x,z,zones[2][4]))parkPoints.push([x,z])
-function seesPark(x,y,z,px,pz){
- const dx=px-x,dz=pz-z,n=Math.ceil(Math.hypot(dx,dz)/3)
- for(let k=1;k<n;k++)if(heightAt(x+dx*k/n,z+dz*k/n)>y*(1-k/n))return false
- return true
-}
-function parkShare(x,y,z,nx,nz){
- let n=0
- for(const [px,pz] of parkPoints)if((px-x)*nx+(pz-z)*nz>0&&seesPark(x,y,z,px,pz))n++
- return n/parkPoints.length
-}
-const VIEW=[[70,78,92],[60,104,112],[52,140,112],[104,190,104],[196,236,110]]
-function paintViews(){
- if(!heights)buildHeights()
- paintSkins((skin,i,j)=>{
-  const [x,y,z]=skin.point((i+.5)/skin.cols,(j+.5)/skin.rows),[nx,,nz]=skin.normal
-  const p=Math.min(.999,parkShare(x+nx*3,y,z+nz*3,nx,nz))*4,k=Math.floor(p)
-  return VIEW[k].map((a,c)=>a+(VIEW[k+1][c]-a)*(p-k))
- },false)
-}
-const sight=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.75}))
-sight.visible=false
-sight.frustumCulled=false
-scene.add(sight)
-function blocker(origin,direction,far){
- clear(origin,{x:0,y:1,z:0})
- caster.set(origin,direction)
- caster.far=far
- const hit=caster.intersectObjects(blockers,false)[0]
- caster.far=Infinity
- return hit
-}
-const compassOf=v=>bearing((Math.atan2(v.x,-v.z)/RAD+360)%360)
-function showView(i,part,point,normal){
- const floor=Math.min(part[6],Math.floor(point.y/part[5]*part[6])+1)
- const eye=new THREE.Vector3(point.x,(floor-.5)*part[5]/part[6],point.z).addScaledVector(normal,.5)
- const position=[],color=[]
- let seen=0
- for(const [px,pz] of parkPoints){
-  const to=new THREE.Vector3(px,.5,pz).sub(eye),far=to.length()
-  if(to.dot(normal)<=0)continue
-  const hit=blocker(eye,to.normalize(),far-1)
-  if(!hit)seen++
-  const end=hit?hit.point:new THREE.Vector3(px,.5,pz)
-  position.push(eye.x,eye.y,eye.z,end.x,end.y,end.z)
-  color.push(...(hit?[1,.42,.36,1,.42,.36]:[.5,1,.6,.5,1,.6]))
- }
- sight.geometry.dispose()
- sight.geometry=new THREE.BufferGeometry()
- sight.geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
- sight.geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3))
- sight.visible=true
- let open=0,nearest=null
- const angles=[]
- for(let a=-80;a<=80;a+=5)angles.push(a)
- for(const a of angles){
-  const hit=blocker(eye,normal.clone().applyAxisAngle(new THREE.Vector3(0,1,0),a*RAD),300)
-  if(!hit||hit.distance>100)open++
-  if(hit&&Math.abs(a)<=45&&(!nearest||hit.distance<nearest.distance))nearest=hit
- }
- const owner=nearest?projectMeshes.findIndex(list=>list.includes(nearest.object)):-1
- const share=Math.round(seen/parkPoints.length*100)
- selected=-1
- details.innerHTML='<button aria-label="關閉">×</button><b>'+projects[i][0]+' '+part[0]+'<br>'+floor+' 樓　朝'+compassOf(normal)+'</b>'+
- '<table><tr><th>看得到平實公園</th><td>'+(share?share+'% 的面積':seen?'不到 1%':'看不到')+'</td></tr>'+
- '<tr><th>100 公尺內無遮擋</th><td>'+Math.round(open/angles.length*100)+'% 的方向</td></tr>'+
- '<tr><th>正前方最近建物</th><td>'+(nearest?(owner>=0?projects[owner][0]:'周邊既有建物')+'，約 '+Math.round(nearest.distance)+' 公尺':'300 公尺內沒有')+'</td></tr></table>'+
- '<p><button id="look">從這裡看出去</button></p>'+
- '<small>以「'+yearText.textContent+'」的建物計算。綠線看得到公園，紅線被擋住。未計樹木、陽台與窗戶大小。棟位多為示意，不能當作選屋依據。</small>'
- openDetails()
- details.querySelector('#look').onclick=()=>looking?exitLook():enterLook(eye,normal)
-}
-let looking=null
-function enterLook(eye,normal){
- looking={position:camera.position.clone(),target:controls.target.clone(),names:container.hidden,skins:skins.map(s=>s.mesh.visible),min:controls.minDistance,polar:controls.maxPolarAngle,speed:controls.rotateSpeed}
- for(const skin of skins)skin.mesh.visible=false
- sight.visible=false
- container.hidden=true
- camera.near=1
- camera.fov=68
- camera.updateProjectionMatrix()
- controls.minDistance=.01
- controls.maxPolarAngle=2.6
- controls.rotateSpeed=-.35
- controls.enableZoom=controls.enablePan=false
- camera.position.copy(eye).addScaledVector(normal,1)
- controls.target.copy(camera.position).addScaledVector(normal,.1).add(new THREE.Vector3(0,-.012,0))
- controls.update()
- details.querySelector('#look').textContent='回到鳥瞰'
- document.body.classList.add('looking')
- render()
-}
-function exitLook(){
- if(!looking)return
- const old=looking
- looking=null
- document.body.classList.remove('looking')
- camera.near=10
- camera.fov=38
- camera.updateProjectionMatrix()
- controls.minDistance=old.min
- controls.maxPolarAngle=old.polar
- controls.rotateSpeed=old.speed
- controls.enableZoom=controls.enablePan=true
- camera.position.copy(old.position)
- controls.target.copy(old.target)
- container.hidden=old.names
- skins.forEach((s,i)=>{s.mesh.visible=old.skins[i]})
- sight.visible=true
- controls.update()
- const button=details.querySelector('#look')
- if(button)button.textContent='從這裡看出去'
- render()
-}
-document.addEventListener('click',e=>{
- if(looking&&e.target!==renderer.domElement&&!e.target.closest('article'))exitLook()
-},true)
-
 // Shared mode handling
 const tools={
- price:{button:document.querySelector('#price'),panel:document.querySelector('#pricePanel'),paint:paintPrices,title:'實價登錄 · 點建築看樓層與走勢'},
- view:{button:document.querySelector('#view'),panel:document.querySelector('#viewPanel'),paint:paintViews,title:'景觀視野 · 點樓面看公園與遮擋'}
+ price:{button:document.querySelector('#price'),panel:document.querySelector('#pricePanel'),paint:paintPrices,title:'實價登錄 · 點建築看樓層與走勢'}
 }
 let tool=null
 const leaveSunOnly=leaveSun
 leaveSun=()=>{
  leaveSunOnly()
  if(!tool)return
- exitLook()
  tool.panel.hidden=true
  tool.button.setAttribute('aria-pressed','false')
  tool=null
  pickExtra=null
  refreshMode=()=>{}
  legend.hidden=false
- sight.visible=false
  details.hidden=true
  for(const skin of skins)skin.mesh.visible=false
 }
 function pickTower(ray){
  const hit=ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
- if(!hit||looking)return
+ if(!hit)return
  const i=hit.object.userData.index,m=hit.object
  const part=projects[i][4].find(p=>p[1]===m.position.x&&p[2]===m.position.z&&p[5]===m.scale.y)
- if(tool===tools.price)return showPrice(i,part,hit.face.normal.y>.5?0:Math.min(part[6],Math.floor(hit.point.y/part[5]*part[6])+1))
- if(hit.face.normal.y<.5)showView(i,part,hit.point,hit.face.normal.clone())
+ showPrice(i,part,hit.face.normal.y>.5?0:Math.min(part[6],Math.floor(hit.point.y/part[5]*part[6])+1))
 }
 function enterTool(next){
  switchLand(false)
@@ -289,16 +163,11 @@ function enterTool(next){
  legend.hidden=true
  document.querySelector('header small').textContent=tool.title
  refreshMode=()=>{
-  exitLook()
-  sight.visible=false
   details.hidden=true
-  const note=tool.panel.querySelector('.busy')
-  if(note)note.hidden=false
   const current=tool
   setTimeout(()=>{
    if(tool!==current)return
    current.paint()
-   if(note)note.hidden=true
    render()
   },30)
  }

@@ -34,17 +34,15 @@
 #sun .scale{display:none;align-items:center;gap:8px;margin:9px 0 0;font-size:12px}#sun.heat .scale{display:flex}
 #sun .scale i{flex:1;height:9px;border-radius:5px;background:linear-gradient(90deg,#26326e,#3078aa,#78be8c,#fad75a,#ff963c)}
 #transit{flex-wrap:wrap;max-width:calc(100vw - 230px)}
-#transit #price{color:#ff9f9a;text-decoration:none}#transit #view{color:#b9f08a;text-decoration:none}
-#transit #price[aria-pressed=true]{background:#ff9f9a;color:#33100e}#transit #view[aria-pressed=true]{background:#b9f08a;color:#16290a}
+#transit #price{color:#ff9f9a;text-decoration:none}
+#transit #price[aria-pressed=true]{background:#ff9f9a;color:#33100e}
 #timeline{display:flex;align-items:center;gap:7px;padding:0 11px;border:1px solid #b9d0de;border-radius:9px;background:#07192bf5;font-size:14px;min-height:36px}
 #timeline input{width:110px;accent-color:#e8f3fa}#yearText{min-width:62px;font-weight:bold}
 .tool{position:fixed;left:16px;bottom:34px;width:290px;padding:12px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
 .tool[hidden],.tool [hidden]{display:none}.tool>b{font-size:15px}.tool>small{font-size:12px;line-height:1.5}
-.busy{margin-left:10px;color:#ffd76b;font-size:13px}
 .tool button{display:flex;width:100%;align-items:baseline;gap:8px;margin-top:4px;padding:6px 9px;text-align:left}.tool button span{flex:1}.tool button b{font-size:15px}.tool button small{display:inline;margin:0;min-width:46px;text-align:right}.tool button:hover small{color:inherit}
 .tool .scale{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:12px}.tool .scale i{flex:1;height:9px;border-radius:5px}
-.warm{background:linear-gradient(90deg,#26326e,#3078aa,#78be8c,#fad75a,#ff963c)}.green{background:linear-gradient(90deg,#464e5c,#3c6870,#348c70,#68be68,#c4ec6e)}
-.looking .tool,.looking article table,.looking article small{display:none}article #look{float:none;padding:9px 14px;background:#b9f08a;color:#16290a}
+.warm{background:linear-gradient(90deg,#26326e,#3078aa,#78be8c,#fad75a,#ff963c)}
 #legend{position:fixed;left:16px;bottom:34px;width:176px;padding:8px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
 #legend summary{cursor:pointer;padding:3px 6px;font-weight:bold}
 #legend button{display:block;width:100%;padding:4px 6px;margin-top:2px;background:none;text-align:left;font-size:14px}
@@ -61,7 +59,7 @@
 <select aria-label="建案與車站"><option value="">建案與車站</option></select>
 <div id="compass">▲ N</div>
 <div id="transit">
-<button id="use" aria-pressed="false">土地用途</button><button id="sunlight" aria-pressed="false">日照模擬</button><button id="price" aria-pressed="false">實價登錄</button><button id="view" aria-pressed="false">景觀視野</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="blue" aria-pressed="true">藍線 · 高架</button>
+<button id="use" aria-pressed="false">土地用途</button><button id="sunlight" aria-pressed="false">日照模擬</button><button id="price" aria-pressed="false">實價登錄</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="blue" aria-pressed="true">藍線 · 高架</button>
 <button id="green" aria-pressed="true">綠線 · 規劃中</button>
 <label id="timeline">完工 <input id="year" type="range" min="2026" max="2033" value="2033" step="1" aria-label="顯示到哪一年的建物"><span id="yearText">全部建案</span></label>
 </div>
@@ -75,11 +73,7 @@
 <p class="scale"><span>25</span><i class="warm"></i><span>70</span></p>
 <small>樓面顏色為該樓層成交中位數，灰色沒有登錄。國城寳實分棟計算，其他為全案合計。清景麟、艾美為地上權。</small>
 </section>
-<section id="viewPanel" class="tool" aria-label="景觀視野" hidden>
-<b>看得到多少平實公園</b><span class="busy">逐點計算中…</span>
-<p class="scale"><span>看不到</span><i class="green"></i><span>整座</span></p>
-<small>每層樓、每約 4 公尺寬各算一點。拉上方時間軸，可比較日後新大樓的遮擋。</small>
-</section><select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
+<select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
 <nav><button id="reset">全景</button><button id="plan">正北俯視</button><button id="names">隱藏案名</button><a href="map.html">街道定位</a></nav>
 <footer>拖曳旋轉 · 右鍵平移 · 滾動縮放　<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <script src="three.min.js"></script><script src="orbit.js"></script><script src="streets.js"></script><script src="projects.js"></script><script src="metro.js"></script><script src="zoning.js"></script><script src="land.js"></script><script src="facilities.js"></script><script src="scene.js"></script><script src="sunlight.js"></script><script src="prices.js"></script><script src="explore.js"></script></html>
