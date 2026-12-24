@@ -137,15 +137,28 @@ function blockSummary(b){
   return s?'<p><b class="lotname">'+(kind==='透天'?'透天':'大樓與華廈')+'</b> '+s.count+' 筆，'+(kind==='透天'?'每戶總價中位數 <b>'+wan(s.total)+' 萬元</b>（'+wan(Math.min(...s.rows.map(r=>r[6])))+' 至 '+wan(Math.max(...s.rows.map(r=>r[6])))+'）':'每坪中位數 <b>'+s.unit.toFixed(1)+' 萬元</b>')+'</p>':''
  }).join('')
 }
+// history.js holds the sales filed from 2012 to 2020; medians and colours keep to 2021 onwards
+const blockAll=b=>[...pastBlocks[b]||[],...blockSales[b]||[]].sort((x,y)=>x[2]-y[2])
+function yearTable(title,pairs,unit){
+ const years=[...new Set(pairs.map(p=>Math.floor(p[0]/100)))].sort()
+ return years.length?'<table><tr><th>'+title+'成交年</th><th>筆數</th><th>'+(unit?'每坪中位數萬':'總價中位數萬')+'</th></tr>'+years.map(y=>{
+  const list=pairs.filter(p=>Math.floor(p[0]/100)===y).map(p=>p[1])
+  return '<tr><td>'+y+'</td><td>'+list.length+'</td><td>'+(unit?middle(list).toFixed(1):wan(middle(list)))+'</td></tr>'
+ }).join('')+'</table>':''
+}
+function pastSection(name){
+ const rows=pastSales[name]
+ if(!rows)return ''
+ const house=houses.has(name)
+ return '<p><b class="lotname">歷年行情（2012 年起）</b></p>'+yearTable('',[...rows,...sales[name]||[]].filter(r=>!r[6]&&(house||r[3])).map(r=>[r[2],house?r[5]:r[3]]),!house)+
+ '<details><summary>2012 至 2020 年登記的 '+rows.length+' 筆</summary><table class="dense"><tr><th>年月</th><th>'+(house?'門牌':'戶別')+'</th><th>坪</th><th>總價萬</th></tr>'+[...rows].reverse().map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table></details>'
+}
 function showBlock(b){
  selected=-1
- const all=[...(blockSales[b]||[])].reverse(),houseRows=(blockStats(b)||{rows:[]}).rows
- const years=[...new Set(houseRows.map(r=>Math.floor(r[2]/100)))]
+ const all=blockAll(b).reverse()
  details.innerHTML='<button aria-label="關閉">×</button><b>'+blockNames[b]+'街廓</b><p>'+zones[areaStart.zones+b][0]+'</p>'+
- (all.length?blockSummary(b)+(years.length?'<table><tr><th>透天成交年</th><th>筆數</th><th>總價中位數萬</th></tr>'+years.map(y=>{
-  const rows=houseRows.filter(r=>Math.floor(r[2]/100)===y)
-  return '<tr><td>'+y+'</td><td>'+rows.length+'</td><td>'+wan(middle(rows.map(r=>r[6])))+'</td></tr>'
- }).join('')+'</table>':'')+blockRows(all):'<p>2021 年起沒有成屋成交登錄。</p>')+
+ (all.length?(blockSales[b]?blockSummary(b):'<p>2021 年起沒有成交，以下是更早的紀錄。</p>')+yearTable('透天',all.filter(r=>!r[8]&&r[1]==='透天').map(r=>[r[2],r[6]]))+yearTable('大樓與華廈',all.filter(r=>!r[8]&&r[1]!=='透天'&&r[3]).map(r=>[r[2],r[3]]),1)+
+ '<p><b class="lotname">2012 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>2012 年起沒有成屋成交登錄。</p>')+
  '<small>內政部實價登錄成屋資料，登記至 '+salesThrough+'，每月自動更新 3 次。依門牌歸入街廓，* 不計入中位數。透天總價受地坪、屋齡、裝修影響，筆數少時中位數僅供參考。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
@@ -155,7 +168,7 @@ showZone=i=>{
  if(tool===tools.price&&b>=0)return showBlock(b)
  baseZone(i)
  if(b<0)return
- details.querySelector('table').insertAdjacentHTML('afterend','<p><b class="lotname">'+blockNames[b]+'街廓的成交</b></p>'+(blockSales[b]?blockSummary(b)+blockRows(blockSales[b].slice(-3).reverse())+'<p><button class="allsales">看這個街廓全部 '+blockSales[b].length+' 筆</button></p>':'<p>2021 年起沒有成屋成交登錄。</p>'))
+ details.querySelector('table').insertAdjacentHTML('afterend','<p><b class="lotname">'+blockNames[b]+'街廓的成交</b></p>'+(blockAll(b).length?blockSummary(b)+blockRows(blockAll(b).slice(-3).reverse())+'<p><button class="allsales">看這個街廓 2012 年起全部 '+blockAll(b).length+' 筆</button></p>':'<p>2012 年起沒有成屋成交登錄。</p>'))
  const all=details.querySelector('.allsales')
  if(all)all.onclick=()=>showBlock(b)
 }
@@ -233,7 +246,7 @@ function showHouses(i){
  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+
  '<p>每戶總價中位數 <b>'+wan(s.total)+' 萬元</b><br>'+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）<br>建物每坪中位數 '+s.median.toFixed(1)+' 萬元</p>'+
  '<table class="dense"><tr><th>年月</th><th>門牌</th><th>建坪</th><th>萬／坪</th><th>總價萬</th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table>'+
- (aside.length?'<p>* 未計入中位數。</p>':'')+'<p>透天含整塊土地，每坪單價不能和大樓直接比較。</p><small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次。只含 2021 年起的登記，依門牌與完工日歸戶。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ (aside.length?'<p>* 未計入中位數。</p>':'')+pastSection(name)+'<p>透天含整塊土地，每坪單價不能和大樓直接比較。</p><small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次。中位數只用 2021 年起的登記，依門牌與完工日歸戶。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
 function showPrice(i,part,floor){
@@ -267,7 +280,7 @@ function showPrice(i,part,floor){
   html+='<details><summary>全部 '+every.length+' 筆成交'+(aside.length?'（* '+aside.length+' 筆未計入中位數）':'')+'</summary><table class="dense"><tr><th>年月</th><th>戶別</th><th>坪</th><th>萬／坪</th><th>總價萬</th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table></details>'
   if(/艾美|清景麟/.test(name))html+='<p>地上權和所有權住宅不能直接比價。</p>'
  }
- details.innerHTML=html+'<small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次，預售成交約晚 1 個月。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ details.innerHTML=html+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次，預售成交約晚 1 個月。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
 function openDetails(){
