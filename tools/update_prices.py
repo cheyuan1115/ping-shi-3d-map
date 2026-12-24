@@ -1,0 +1,235 @@
+"""Refresh prices.js from the Ministry of the Interior open sales data.
+
+data/sales.csv keeps every relevant raw row with the file it came from. Each run adds
+releases that are not stored yet, and replaces a quarter's releases once its season
+file is out. Nothing is written when a download is broken or the totals drop.
+"""
+import collections, csv, datetime, io, json, os, re, statistics, subprocess, sys, tempfile, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STORE = os.path.join(ROOT, 'data', 'sales.csv')
+SITE = 'https://plvr.land.moi.gov.tw/'
+STAR = '和宜世界巨星'
+# Text in the registered project name -> name on the map
+PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實薈・厚森', '夢公園': '清景麟夢公園', '艾美': '艾美新時代', '巨星': STAR}
+FIELDS = ['來源', '檔別', '交易標的', '土地位置建物門牌', '土地移轉總面積平方公尺', '交易年月日', '移轉層次', '總樓層數', '建築完成年月',
+          '建物移轉總面積平方公尺', '總價元', '單價元平方公尺', '車位移轉總面積平方公尺', '備註', '編號', '建案名稱', '棟及號', '解約情形']
+PLACE = re.compile('平實|後甲三街')
+DIGITS = '零一二三四五六七八九'
+
+
+def fetch(path):
+    with tempfile.TemporaryDirectory() as folder:
+        target = os.path.join(folder, 'file')
+        subprocess.run(['curl', '-fsSL', '--retry', '4', '--retry-delay', '10', '--retry-all-errors', '-m', '120',
+                        '-A', 'Mozilla/5.0', '-o', target, SITE + path], check=True)
+        with open(target, 'rb') as f:
+            return f.read()
+
+
+def opened(blob):
+    return zipfile.ZipFile(io.BytesIO(blob)) if zipfile.is_zipfile(io.BytesIO(blob)) else None
+
+
+def relevant(text, kind, source):
+    reader = csv.DictReader(io.StringIO(text))
+    if not {'鄉鎮市區', '交易年月日', '總價元', '編號'} <= set(reader.fieldnames or []):
+        raise SystemExit('Unexpected columns in ' + source)
+    for row in reader:
+        if row['鄉鎮市區'] != '東區':
+            continue
+        name = row.get('建案名稱') or ''
+        if PLACE.search(row['土地位置建物門牌']) or any(k in name for k in PRESALE):
+            yield {f: (row.get(f) or '').strip() for f in FIELDS} | {'來源': source, '檔別': kind}
+
+
+def release_end(archive):
+    text = archive.read('build_time.xml').decode('utf-8-sig')
+    found = re.search(r'登記日期.*?至\s*(\d+)年(\d+)月(\d+)日', text)
+    if not found:
+        raise SystemExit('No period in build_time.xml')
+    y, m, d = map(int, found.groups())
+    return datetime.date(y + 1911, m, d)
+
+
+def quarter_of(end):
+    """Season file that will hold a release: the quarter in which it is published."""
+    published = end + datetime.timedelta(days=11)
+    return '%dS%d' % (published.year - 1911, (published.month + 2) // 3)
+
+
+def update_store(rows):
+    have = {r['來源'] for r in rows}
+    page = fetch('DownloadHistory_ajax_list').decode('utf-8', 'replace')
+    paths = ['DownloadHistory?type=history&fileName=' + d for d in sorted(set(re.findall(r"""['"](20\d{6})['"]""", page)))]
+    paths.append('Download?type=zip&fileName=lvr_landcsv.zip')
+    good = 0
+    for path in paths:
+        archive = opened(fetch(path))
+        if not archive:
+            print('not a zip:', path)
+            continue
+        good += 1
+        end = release_end(archive)
+        source = end.strftime('%Y%m%d')
+        if source in have or quarter_of(end) in have:
+            continue
+        new = [r for kind in 'ab' for r in relevant(archive.read('d_lvr_land_%s.csv' % kind).decode('utf-8-sig', 'replace'), kind, source)]
+        # A marker keeps releases without relevant rows from being fetched as new again.
+        rows += new or [dict.fromkeys(FIELDS, '') | {'來源': source}]
+        have.add(source)
+        print('added release', source, len(new))
+    if not good:
+        raise SystemExit('No release could be opened')
+    waiting = {}
+    for source in have:
+        if 'S' not in source:
+            end = datetime.datetime.strptime(source, '%Y%m%d').date()
+            waiting.setdefault(quarter_of(end), set()).add(source)
+    for season, sources in waiting.items():
+        files = {}
+        for kind in 'ab':
+            try:
+                files[kind] = fetch('DownloadSeason?season=%s&fileName=d_lvr_land_%s.csv' % (season, kind)).decode('utf-8-sig', 'replace')
+            except subprocess.CalledProcessError:
+                files[kind] = ''
+        if not all('鄉鎮市區' in t[:200] for t in files.values()):
+            continue
+        new = [r for kind in 'ab' for r in relevant(files[kind], kind, season)]
+        before = sum(r['來源'] in sources and bool(r['編號']) for r in rows)
+        if len(new) < before * .95:
+            print('season', season, 'looks incomplete:', len(new), 'of', before)
+            continue
+        # The last release date is kept as a marker for the date shown on the map.
+        rows = [r for r in rows if r['來源'] not in sources] + new
+        rows.append(dict.fromkeys(FIELDS, '') | {'來源': max(sources)})
+        print('season', season, 'replaced', before, 'rows with', len(new))
+    return rows
+
+
+def floor_number(text):
+    s = text.replace('層', '').strip()
+    if not s or any(c not in DIGITS + '十' for c in s):
+        return None
+    if '十' in s:
+        a, b = s.split('十')
+        return (DIGITS.index(a) if a else 1) * 10 + (DIGITS.index(b) if b else 0)
+    return DIGITS.index(s)
+
+
+def number(row, field):
+    return float(row[field] or 0)
+
+
+def build(rows):
+    sales, aside, units = (collections.defaultdict(list) for _ in range(3))
+    other = collections.Counter()
+    seen = set()
+    rows = [r for r in rows if r['編號'] and '建物' in r['交易標的'] or r['檔別'] == 'b']
+
+    def project_of(row):
+        return next((v for k, v in PRESALE.items() if k in row['建案名稱']), None)
+
+    def is_star(row):
+        return row['檔別'] == 'a' and row['建築完成年月'].startswith('11301') and PLACE.search(row['土地位置建物門牌'])
+
+    def contract(row):
+        return project_of(row), row['棟及號'], row['移轉層次'], row['交易年月日'], row['總價元']
+
+    def add(name, row, building, unit):
+        if row['編號'] in seen:
+            return
+        seen.add(row['編號'])
+        date = row['交易年月日'].zfill(7)
+        month = int(date[:3]) * 100 + 191100 + int(date[3:5])
+        price = round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1)
+        area = round((number(row, '建物移轉總面積平方公尺') - number(row, '車位移轉總面積平方公尺')) / 3.305785, 1)
+        total = round(int(row['總價元']) / 1e4)
+        floor = floor_number(row['移轉層次'])
+        reason = ('解約' if row['解約情形'] else '特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註'])
+                  else '資料不全' if floor is None or price <= 0 else '一樓或店面' if floor == 1 or building == 'S' else '')
+        if reason != '解約':
+            units[name].append(unit)
+        if reason:
+            label = '、'.join(str(floor_number(x) or x) for x in re.split('[,，、]', row['移轉層次']) if x) or '－'
+            aside[name].append([building, label, month, price, area, total, reason])
+        else:
+            sales[name].append([building, floor, month, price, area, total])
+
+    completed = [r for r in rows if is_star(r)]
+    dates = {(r['交易年月日'], r['移轉層次']) for r in completed}
+    prices = {(r['總價元'], r['移轉層次']) for r in completed}
+    cancelled = {contract(r) for r in rows if r['檔別'] == 'b' and r['解約情形']}
+    for row in completed:
+        add(STAR, row, '', row['土地位置建物門牌'])
+    for row in rows:
+        if row['檔別'] == 'a':
+            if not is_star(row):
+                other['成屋 ' + re.sub('號.*', '號', row['土地位置建物門牌'])] += 1
+            continue
+        name = project_of(row)
+        if not name:
+            other['預售 ' + (row['建案名稱'] or row['土地位置建物門牌'])] += 1
+        elif name == STAR:
+            # Presale contracts that the completed-home file does not repeat
+            if (row['交易年月日'], row['移轉層次']) not in dates and (row['總價元'], row['移轉層次']) not in prices:
+                add(name, row, '', completed[0]['土地位置建物門牌'])
+        elif not row['解約情形'] and contract(row) in cancelled:
+            continue
+        else:
+            add(name, row, (row['棟及號'] or '?')[0], (row['棟及號'], row['移轉層次']))
+    for table in (sales, aside):
+        for name in table:
+            table[name].sort(key=lambda r: r[2])
+    return sales, aside, {k: len(set(v)) for k, v in units.items()}, other
+
+
+def main():
+    rows = []
+    with open(STORE, encoding='utf-8', newline='') as f:
+        rows = list(csv.DictReader(f))
+    old = build(rows)
+    if '--offline' not in sys.argv:
+        rows = update_store(rows)
+    sales, aside, units, other = build(rows)
+    for name in old[2]:
+        before = len(old[0][name]) + len(old[1][name])
+        after = len(sales[name]) + len(aside[name])
+        if after < before * .98:
+            raise SystemExit('%s dropped from %d to %d rows; nothing written' % (name, before, after))
+    through = max(r['來源'] for r in rows if 'S' not in r['來源'])
+    order = [n for n in dict.fromkeys(PRESALE.values()) if sales[n]]
+    dump = lambda table: ',\n'.join(" '%s':%s" % (n, json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if n in table)
+    text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
+            '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD).\n'
+            "const salesThrough='%s/%s/%s'\n" % (through[:4], through[4:6], through[6:]) +
+            'const sales={\n' + dump(sales) + '\n}\n'
+            '// Rows left out of the medians, with the reason in the last column. Floors are text.\n'
+            'const setAside={\n' + dump(aside) + '\n}\n'
+            '// Distinct units with a contract that was not cancelled\n'
+            'const registered={\n' + dump(units) + '\n}\n')
+    with open(STORE, 'w', encoding='utf-8', newline='') as f:
+        writer = csv.DictWriter(f, FIELDS, lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(rows)
+    with open(os.path.join(ROOT, 'prices.js'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    index = os.path.join(ROOT, 'index.html')
+    with open(index, encoding='utf-8', newline='') as f:
+        page = f.read()
+    page, count = re.subn(r'prices\.js(\?v=\w+)?"', 'prices.js?v=%s-%d"' % (through, sum(map(len, sales.values()))), re.sub(r'prices\.js\?v=[\w-]+"', 'prices.js"', page))
+    if count != 1:
+        raise SystemExit('prices.js is not linked once in index.html')
+    with open(index, 'w', encoding='utf-8', newline='') as f:
+        f.write(page)
+    lines = ['登記資料至 ' + through] + ['%s：%d 筆，中位數 %.1f 萬元／坪，登錄 %d 戶' % (n, len(sales[n]) + len(aside[n]), statistics.median(r[3] for r in sales[n]), units[n]) for n in order]
+    lines += ['未對應到地圖：%s（%d 筆）' % item for item in other.most_common()]
+    print('\n'.join(lines))
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+            f.write('\n'.join('- ' + x for x in lines) + '\n')
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    main()

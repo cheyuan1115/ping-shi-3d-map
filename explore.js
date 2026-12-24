@@ -25,7 +25,7 @@ const tenure={
  '達麗 R10':['待確認','尚無成交登錄'],
  '宜居後甲・R10 公宅':['社會住宅',rented],
  '達麗 R11':['待確認','尚無成交登錄'],
- '平實薈・厚森':['所有權','依'+press+'，尚無成交登錄'],
+ '平實薈・厚森':['所有權',owned],
  '國泰平實':['所有權','依'+press+'，尚未推案'],
  '和宜世界巨星':['所有權',owned],
  '浩瀚無極':['所有權',owned],
@@ -40,36 +40,35 @@ const tenure={
 }
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
-// Homes, shops, source note, and distinct units in the sales register through 2026 Q3
-// (cancelled contracts and repeat sales of one unit are not counted twice).
+// Homes, shops and source note. Distinct registered units come from prices.js.
 const link=(text,url)=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>'
 const planned='都審規劃數，日後可能調整'
 const homes={
- '國城寳實':[834,0,'媒體報導一、二期合計，另有 238 戶公宅。各來源不一：'+link('591','https://newhouse.591.com.tw/139497/detail')+' 列 1,075 戶住宅、13 間店面，都審為 1,026 戶含公宅',559],
+ '國城寳實':[834,0,'媒體報導一、二期合計，另有 238 戶公宅。各來源不一：'+link('591','https://newhouse.591.com.tw/139497/detail')+' 列 1,075 戶住宅、13 間店面，都審為 1,026 戶含公宅'],
  '國城都更｜5、6 地號':[392,0,planned+'，店面數未查到'],
  '達麗 R10':[341,7,planned],
  '宜居後甲・R10 公宅':[175,0,'社會住宅'],
  '達麗 R11':[446,13,planned],
  '平實薈・厚森':[105,2,link('591','https://newhouse.591.com.tw/142243/detail')+'，與都審相符'],
  '國泰平實':[150,0,planned+'，未分住宅與店面'],
- '和宜世界巨星':[168,8,'依實價登錄門牌整理',176],
- '浩瀚無極':[832,53,link('591','https://newhouse.591.com.tw/131601/detail'),82],
+ '和宜世界巨星':[168,8,'依實價登錄門牌整理'],
+ '浩瀚無極':[832,53,link('591','https://newhouse.591.com.tw/131601/detail')],
  '平實安居 A':[138,0,'社會住宅'],
  '平實安居 B':[552,0,'社會住宅'],
  '平實安居 C':[348,0,'社會住宅'],
  '平實安居 D':[325,0,'社會住宅'],
- '艾美新時代':[278,15,link('PTT 建案文','https://www.ptt.cc/bbs/home-sale/M.1726752582.A.C33.html')+'，總數與 591 相符',266],
- '清景麟夢公園':[274,19,link('591','https://newhouse.591.com.tw/135463/detail'),174],
+ '艾美新時代':[278,15,link('PTT 建案文','https://www.ptt.cc/bbs/home-sale/M.1726752582.A.C33.html')+'，總數與 591 相符'],
+ '清景麟夢公園':[274,19,link('591','https://newhouse.591.com.tw/135463/detail')],
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
- const [units,shops,note,sold]=h,total=units+shops,about=name==='國城寳實'?'約 ':''
+ const [units,shops,note]=h,sold=registered[name],total=units+shops,about=name==='國城寳實'?'約 ':''
  return '<p><b class="lotname">戶數</b> '+about+units.toLocaleString()+' 戶'+(shops?'，店面 '+shops+' 間':'')+
  (sold?'<br><b class="lotname">已登錄</b> '+sold+' 戶／共'+(about||' ')+total.toLocaleString()+' 戶（'+about+Math.round(sold/total*100)+'%）<br><span class="meter"><i style="width:'+sold/total*100+'%"></i></span>':'')+
- '<small>'+note+(sold?'。登錄至 2026 年第 3 季檔案，已扣解約與同戶重複，不等於實際銷售率':'')+'。</small></p>'
+ '<small>'+note+(sold?'。登錄資料至 '+salesThrough+'，已扣解約與同戶重複，不等於實際銷售率':'')+'。</small></p>'
 }
 const due=i=>schedule[projects[i][0]]||[null,'尚未查到公開日期']
 const yearInput=document.querySelector('#year')
@@ -175,14 +174,14 @@ function showPrice(i,part,floor){
     const rows=s.rows.filter(test)
     return line(label,{count:rows.length,median:middle(rows.map(r=>r[3]))})
    }
-   html+='<table><tr><th>簽約時間</th><th>筆數</th><th>萬元／坪</th></tr>'+part('完工前',r=>r[2]<202401)+part('完工後',r=>r[2]>=202401)+'</table><p>全案 176 戶（含店面）都有成交登錄，共 188 筆：成屋登錄 184 筆，加上只出現在預售登錄的 4 筆。其中 16 筆為店面或特殊關係交易，列在清單但不計入中位數。多數成交在 2021 年，全案中位數低於近年行情。</p>'
+   html+='<table><tr><th>簽約時間</th><th>筆數</th><th>萬元／坪</th></tr>'+part('完工前',r=>r[2]<202401)+part('完工後',r=>r[2]>=202401)+'</table><p>全案 176 戶（含店面）都有成交登錄，共 '+(s.count+setAside[name].length)+' 筆。其中 '+setAside[name].length+' 筆為店面或特殊關係交易，列在清單但不計入中位數。多數成交在 2021 年，全案中位數低於近年行情。</p>'
   }
   const aside=(setAside[name]||[]).filter(r=>!tower||r[0]===tower)
   const every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
   html+='<details><summary>全部 '+every.length+' 筆成交'+(aside.length?'（* '+aside.length+' 筆未計入中位數）':'')+'</summary><table><tr><th>年月</th><th>樓</th><th>坪</th><th>萬／坪</th><th>總價萬</th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+r[1]+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+r[5].toLocaleString()+'</td></tr>').join('')+'</table></details>'
   if(/艾美|清景麟/.test(name))html+='<p>地上權和所有權住宅不能直接比價。</p>'
  }
- details.innerHTML=html+'<small>內政部實價登錄，資料至 2026 年第 3 季檔案。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ details.innerHTML=html+'<small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次，預售成交約晚 1 個月。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
 function openDetails(){
@@ -244,7 +243,7 @@ function enterTool(next){
  refreshMode()
 }
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
-for(const name of ['國城寳實','浩瀚無極','和宜世界巨星','清景麟夢公園','艾美新時代']){
+for(const name of Object.keys(sales).sort((a,b)=>priceStats(b).median-priceStats(a).median)){
  const s=priceStats(name),row=document.createElement('button')
  row.innerHTML='<span>'+name+' '+tenureTag(name)+'</span><b>'+s.median.toFixed(1)+'</b><small>'+s.count+' 筆</small>'
  row.onclick=()=>{
@@ -254,6 +253,7 @@ for(const name of ['國城寳實','浩瀚無極','和宜世界巨星','清景麟
  }
  document.querySelector('#priceList').append(row)
 }
+document.querySelector('#through').textContent='登記資料至 '+salesThrough+'。'
 function openTool(){
  const item=tools[location.hash.slice(1)]
  if(item)enterTool(item)
