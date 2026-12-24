@@ -29,6 +29,7 @@ const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][M
 
 // Building heights on a 2 m grid, used to test whether a point can see the sun.
 const FIELD={x:-900,z:-900,size:900,step:2}
+const fields={pingshi:[-900,-900],huwei:[-160,370]}
 let heights=null
 function buildHeights(){
  const c=document.createElement('canvas')
@@ -37,7 +38,7 @@ function buildHeights(){
  g.fillStyle='#000'
  g.fillRect(0,0,c.width,c.height)
  g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
- const shapes=district.buildings.map(([h,points])=>[h,points])
+ const shapes=[...district.buildings,...huwei.buildings]
  for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible)for(const [,x,z,w,d,h] of p[4])shapes.push([h,[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]])
  shapes.sort((a,b)=>a[0]-b[0])
  for(const [h,points] of shapes){
@@ -109,16 +110,26 @@ const timeInput=sunPanel.querySelector('[type=range]')
 const heatInput=sunPanel.querySelector('[type=checkbox]')
 const playButton=sunPanel.querySelector('#sunPlay')
 const sunText=sunPanel.querySelector('output')
-const plainSun={position:sun.position.clone(),color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
-const HEAT={x:-300,z:-380,w:180,h:215,step:4}
+const plainSun={color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
+const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6}}
+const HEAT={...heats.pingshi}
 const heatCanvas=document.createElement('canvas')
 heatCanvas.width=HEAT.w
 heatCanvas.height=HEAT.h
 const heatTexture=new THREE.CanvasTexture(heatCanvas)
 heatTexture.colorSpace=THREE.SRGBColorSpace
-const heat=new THREE.Mesh(new THREE.PlaneGeometry(HEAT.w*HEAT.step,HEAT.h*HEAT.step),new THREE.MeshBasicMaterial({map:heatTexture,transparent:true,opacity:.82,depthWrite:false}))
+const heat=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:heatTexture,transparent:true,opacity:.82,depthWrite:false}))
 heat.rotation.x=-Math.PI/2
-heat.position.set(HEAT.x+HEAT.w*HEAT.step/2,.4,HEAT.z+HEAT.h*HEAT.step/2)
+function placeHeat(){
+ Object.assign(HEAT,heats[area])
+ heatCanvas.width=HEAT.w
+ heatCanvas.height=HEAT.h
+ heat.scale.set(HEAT.w*HEAT.step,HEAT.h*HEAT.step,1)
+ heat.position.set(HEAT.x+HEAT.w*HEAT.step/2,.4,HEAT.z+HEAT.h*HEAT.step/2)
+ heatTexture.dispose()
+ heatTexture.needsUpdate=true
+}
+placeHeat()
 heat.visible=false
 scene.add(heat)
 const ramp=[[38,50,110],[48,120,170],[120,190,140],[250,215,90],[255,150,60]]
@@ -173,7 +184,7 @@ function skinHours(skin,i,j,steps){
 function drawSkins(steps){
  if(!skins.length)buildSkins()
  for(const skin of skins){
-  if(!projectMeshes[skin.index][0].visible)continue
+  if(!projectMeshes[skin.index][0].visible||projectArea(skin.index)!==area)continue
   const g=skin.canvas.getContext('2d'),image=g.createImageData(skin.cols,skin.rows)
   for(let j=0;j<skin.rows;j++)for(let i=0;i<skin.cols;i++)image.data.set([...heatColor(skinHours(skin,i,j,steps)/10),255],((skin.rows-1-j)*skin.cols+i)*4)
   g.putImageData(image,0,0)
@@ -205,7 +216,8 @@ function updateSun(){
  timeInput.max=set
  const t=Number(timeInput.value),s=sunAt(date,t)
  const height=Math.max(s.y,.015)
- sun.position.set(s.x*830,height*830,s.z*830)
+ const far=areas[area].sun
+ placeSun(s.x*far,height*far,s.z*far)
  const low=Math.min(1,Math.max(0,s.altitude/25))
  sun.color.setRGB(1,.62+.36*low,.36+.56*low)
  sun.intensity=.7+1.7*low
@@ -213,7 +225,7 @@ function updateSun(){
  shade.visible=!heatInput.checked
  heat.visible=heatInput.checked
  if(heatInput.checked)drawHeat(date)
- for(const skin of skins)skin.mesh.visible=heatInput.checked&&projectMeshes[skin.index][0].visible
+ for(const skin of skins)skin.mesh.visible=heatInput.checked&&projectMeshes[skin.index][0].visible&&projectArea(skin.index)===area
  sunPanel.classList.toggle('heat',heatInput.checked)
  sunText.innerHTML='<b>'+clock(t)+'</b> 太陽在'+bearing(s.azimuth)+'方，高度 '+Math.max(0,s.altitude).toFixed(0)+'°<br>日出 '+clock(rise)+'　日落 '+clock(set)
  for(const b of sunPanel.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.day))
@@ -254,7 +266,7 @@ leaveSun=()=>{
  sunPanel.hidden=true
  legend.hidden=false
  sunButton.setAttribute('aria-pressed','false')
- sun.position.copy(plainSun.position)
+ plainLight()
  sun.color.copy(plainSun.color)
  sun.intensity=plainSun.intensity
  shade.material.opacity=plainSun.opacity
@@ -262,6 +274,19 @@ leaveSun=()=>{
  heat.visible=false
  for(const skin of skins)skin.mesh.visible=false
  renderer.shadowMap.needsUpdate=true
+}
+// Shared camera for the sunlight and price views
+function aimTool(){
+ const [x,z,least]=areas[area].tool,distance=Math.max(least,(area==='huwei'?1700:900)/camera.aspect)
+ controls.maxDistance=Math.max(controls.maxDistance,distance*1.4)
+ controls.target.set(x,0,z)
+ camera.position.set(x-distance*.5,distance*.62,z+distance*.62)
+}
+areaChanged=()=>{
+ [FIELD.x,FIELD.z]=fields[area]
+ heights=null
+ heatDate=''
+ placeHeat()
 }
 function enterSun(){
  switchLand(false)
@@ -271,9 +296,12 @@ function enterSun(){
  sunButton.setAttribute('aria-pressed','true')
  document.querySelector('header small').textContent='日照模擬 · 點樓面或地面看日照時數'
  if(!dateInput.value)dateInput.value=today()
- controls.target.set(40,0,40)
- const distance=Math.max(1120,900/camera.aspect)
- camera.position.set(-distance*.32,distance*.78,40+distance*.62)
+ if(area==='huwei')aimTool()
+ else{
+  controls.target.set(40,0,40)
+  const distance=Math.max(1120,900/camera.aspect)
+  camera.position.set(-distance*.32,distance*.78,40+distance*.62)
+ }
  controls.update()
  updateSun()
 }
@@ -298,7 +326,7 @@ pickSun=ray=>{
  const now=sunHours(point.x,point.y,point.z,normal,date)
  const rows=[['春分','03-20'],['夏至','06-21'],['秋分','09-23'],['冬至','12-22']].map(([name,day])=>'<tr><th>'+name+'</th><td>'+sunHours(point.x,point.y,point.z,normal,year+'-'+day).hours.toFixed(1)+' 小時</td></tr>').join('')
  selected=-1
- details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意，不能當作選屋或法定日照依據。</small>'
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意'+(area==='huwei'?'，灰色建物除登錄有樓層者外一律假設 4 層':'')+'，不能當作選屋或法定日照依據。</small>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}

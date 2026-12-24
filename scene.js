@@ -1,3 +1,11 @@
+// Two areas share one scene. Entries from huwei.js come after those of Ping-shi.
+const areas={
+ pingshi:{title:'平實園區 · 建築模型',aim:[0,0],reach:620,far:1700,sun:830,home:[0,22,30],use:[50,45,1290],tool:[60,20,1120]},
+ huwei:{title:'虎尾寮重劃區 · 建築模型',aim:[740,1270],reach:930,far:2900,sun:1500,home:[740,0,1270],use:[740,1270,2350],tool:[740,1270,1900]}
+}
+let area='pingshi'
+const projectArea=i=>i<areaStart.projects?'pingshi':'huwei'
+const zoneRegion=i=>i<areaStart.zones?'pingshi':'huwei'
 const scene = new THREE.Scene()
 const sky=document.createElement('canvas')
 sky.width=4
@@ -22,15 +30,26 @@ controls.minDistance = 60
 controls.maxDistance = 2450
 scene.add(new THREE.HemisphereLight(0xe6f4ff,0x9fb2cc,1.95))
 const sun = new THREE.DirectionalLight(0xfff6de,2.1)
-sun.position.set(-420,600,384)
-scene.add(sun)
+scene.add(sun,sun.target)
+// Direction seen from the middle of the current area
+function placeSun(x,y,z){
+ const {aim,reach,far}=areas[area]
+ sun.position.set(aim[0]+x,y,aim[1]+z)
+ sun.target.position.set(aim[0],0,aim[1])
+ Object.assign(sun.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach,near:10,far})
+ sun.shadow.camera.updateProjectionMatrix()
+}
+function plainLight(){
+ const k=areas[area].sun/830
+ placeSun(-420*k,600*k,384*k)
+}
+plainLight()
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=THREE.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 renderer.shadowMap.needsUpdate=true
 sun.castShadow=true
 sun.shadow.mapSize.set(4096,4096)
-Object.assign(sun.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:10,far:1700})
 sun.shadow.normalBias=.8
 const cube = new THREE.BoxGeometry()
 const materials = new Map()
@@ -48,7 +67,7 @@ function block(x,y,z,w,h,d,material){
 }
 const ground=document.createElement('canvas')
 ground.width=ground.height=4096
-const ctx=ground.getContext('2d')
+let ctx=ground.getContext('2d')
 ctx.translate(2048,2048)
 ctx.scale(2,2)
 ctx.fillStyle='#203b54'
@@ -67,7 +86,8 @@ for(let i=0;i<3;i++){
  for(let z=-298;z<233;z++)ctx.lineTo((i-1)*32+Math.sin(z/40+i)*10,z)
  ctx.stroke()
 }
-for(const [width,points] of district.roads){
+function drawRoads(roads){
+ for(const [width,points] of roads){
  path(points)
  ctx.strokeStyle='#728b9b'
  ctx.lineWidth=width+2
@@ -82,7 +102,9 @@ for(const [width,points] of district.roads){
   ctx.stroke()
   ctx.setLineDash([])
  }
+ }
 }
+drawRoads(district.roads)
 function caption(name,x,z,angle,size){
  ctx.save()
  ctx.translate(x,z)
@@ -112,6 +134,29 @@ texture.anisotropy=8
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(2048,2048),new THREE.MeshBasicMaterial({map:texture}))
 floor.rotation.x=-Math.PI/2
 scene.add(floor)
+// Ground of the Huweiliao area, slightly above the first one where they overlap
+const south={x:150,z:435,w:1200,h:1720}
+const ground2=document.createElement('canvas')
+ground2.width=south.w*2
+ground2.height=south.h*2
+const firstContext=ctx
+ctx=ground2.getContext('2d')
+ctx.scale(2,2)
+ctx.translate(-south.x,-south.z)
+ctx.fillStyle='#203b54'
+ctx.fillRect(south.x,south.z,south.w,south.h)
+drawZones()
+drawRoads(district.roads.filter(r=>r[1].some(([x,z])=>x<250&&z>400)))
+drawRoads(huwei.roads)
+for(const [name,x,z,angle,size] of huwei.captions)caption(name,x,z,angle,size)
+ctx=firstContext
+const texture2=new THREE.CanvasTexture(ground2)
+texture2.colorSpace=THREE.SRGBColorSpace
+texture2.anisotropy=8
+const floor2=new THREE.Mesh(new THREE.PlaneGeometry(south.w,south.h),new THREE.MeshBasicMaterial({map:texture2}))
+floor2.rotation.x=-Math.PI/2
+floor2.position.set(south.x+south.w/2,.1,south.z+south.h/2)
+scene.add(floor2)
 const shade=new THREE.Mesh(floor.geometry,new THREE.ShadowMaterial({color:0x04101f,opacity:.42,depthWrite:false}))
 shade.rotation.x=-Math.PI/2
 shade.position.y=.2
@@ -121,6 +166,23 @@ for(const [height,points] of district.buildings){
  const shape=new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z)))
  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false})
  geometry.rotateX(-Math.PI/2)
+ const mass=new THREE.Mesh(geometry,solid(0x5b7d9b))
+ mass.castShadow=mass.receiveShadow=true
+ scene.add(mass)
+}
+// Neighbouring outlines are joined in 120 m cells to keep the number of meshes low.
+const cells=new Map()
+for(const [height,points] of huwei.buildings){
+ const key=Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
+ const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:height,bevelEnabled:false})
+ geometry.rotateX(-Math.PI/2)
+ if(!cells.has(key))cells.set(key,{position:[],normal:[]})
+ const flat=geometry.index?geometry.toNonIndexed():geometry,cell=cells.get(key)
+ for(const name of ['position','normal'])for(const v of flat.attributes[name].array)cell[name].push(v)
+}
+for(const cell of cells.values()){
+ const geometry=new THREE.BufferGeometry()
+ for(const name of ['position','normal'])geometry.setAttribute(name,new THREE.Float32BufferAttribute(cell[name],3))
  const mass=new THREE.Mesh(geometry,solid(0x5b7d9b))
  mass.castShadow=mass.receiveShadow=true
  scene.add(mass)
@@ -176,13 +238,19 @@ const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
+const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區'].map(name=>{
+ const group=document.createElement('optgroup')
+ group.label=name
+ list.append(group)
+ return group
+})
 projects.forEach(([name,info,url,estimated,parts],i)=>{
  const label=document.createElement('button')
  label.className='label'
  label.textContent=name
  label.onclick=()=>focusProject(i)
  document.querySelector('#labels').append(label)
- list.add(new Option(name,i))
+ groups[projectArea(i)==='pingshi'?0:houses.has(name)?2:1].append(new Option(name,i))
  const center=new THREE.Vector3()
  const before=scene.children.length
  for(const [,x,z,w,d,h,levels] of parts){
@@ -204,10 +272,11 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
   }
  }
  projectMeshes.push(scene.children.slice(before))
- labels.push({label,center,group:projectMeshes[i][0]})
+ labels.push({label,center,group:projectMeshes[i][0],area:projectArea(i)})
 })
 let selected=-1
 function focusProject(i){
+ if(i>=0)setArea(projectArea(i))
  if(landMode||facilityMode||useMode)switchLand(false)
  container.hidden=false
  document.querySelector('#names').textContent='隱藏案名'
@@ -233,8 +302,18 @@ function overview(top=false){
  selected=-1
  details.hidden=true
  list.value=''
- controls.target.set(0,22,30)
  const ratio=innerWidth/innerHeight
+ if(area==='huwei'){
+  const [x,,z]=areas.huwei.home
+  top=top||ratio<.85
+  const distance=Math.max(top?2560:2050,top?1700/ratio:2600/ratio)
+  controls.target.set(x,0,z)
+  camera.position.set(top?x:x-distance*.62,top?distance:distance*.62,top?z+1:z+distance*.42)
+  controls.maxDistance=distance*1.5
+  controls.update()
+  return
+ }
+ controls.target.set(0,22,30)
  top=top||ratio<.85
  const distance=top?Math.max(1460,775/ratio):Math.max(950,1390/ratio)
  camera.position.set(top?0:-distance*.89,top?distance:distance*.44,top?31:30+distance*.14)
@@ -256,17 +335,21 @@ for(const item of landLabels.slice(1,4)){
  center.y=35
  stations.push({label,center})
 }
+const stops=document.createElement('optgroup')
+stops.label='車站'
+list.append(stops)
 for(const item of stations.slice(0,2)){
- list.add(new Option(item.label.textContent,item.label.textContent))
+ stops.append(new Option(item.label.textContent,item.label.textContent))
 }
 list.onchange=()=>{
- const station=stations[list.selectedIndex-projects.length-1]
+ const station=stations.find(s=>s.label.textContent===list.value)
  if(station){
+  setArea('pingshi')
   if(landMode||facilityMode||useMode)switchLand(false)
   station.group.visible=true
   document.querySelector('#blue').setAttribute('aria-pressed','true')
   station.label.click()
- }else focusProject(list.selectedIndex-1)
+ }else focusProject(list.value===''?-1:Number(list.value))
 }
 const facilityButton=document.querySelector('#amenities')
 const facilityList=document.querySelector('#facilityList')
@@ -321,6 +404,26 @@ let sunMode=false
 let leaveSun=()=>{}
 let pickSun=()=>{}
 let pickExtra=null
+let areaChanged=()=>{}
+function setArea(next){
+ if(area===next)return
+ leaveSun()
+ area=next
+ document.querySelector('header b').textContent=areas[area].title
+ for(const b of document.querySelectorAll('[data-area]'))b.setAttribute('aria-pressed',String(b.dataset.area===area))
+ for(const id of ['amenities','land','blue','green'])document.getElementById(id).hidden=area!=='pingshi'
+ shade.position.x=areas[area].aim[0]
+ shade.position.z=areas[area].aim[1]
+ plainLight()
+ renderer.shadowMap.needsUpdate=true
+ showLegend()
+ areaChanged()
+}
+function openArea(next){
+ setArea(next)
+ switchLand(false)
+}
+for(const b of document.querySelectorAll('[data-area]'))b.onclick=()=>openArea(b.dataset.area)
 function switchLand(active){
  leaveSun()
  setFacilities(false)
@@ -352,15 +455,27 @@ renderer.domElement.addEventListener('pointerup',e=>{
  if(hit)return focusProject(hit.object.userData.index)
  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
  const zone=point?zoneAt(point.x,point.z):-1
- if(zone>=0)showZone(zone)
+ if(zone>=0){
+  setArea(zoneRegion(zone))
+  showZone(zone)
+ }
 })
 const zoneWalls=buildZoneWalls()
 const useButton=document.querySelector('#use')
 const legend=document.querySelector('#legend')
 let useMode=false
 let useFilter=''
+const ruleText={
+ '虎住一':'只能作住宅，不得作非住宅使用',
+ '虎住一(附)':'完成附帶條件後可依虎住二使用，未完成依虎住一',
+ '虎住二':'住宅，另可設零售、餐飲、一般服務、事務所、診所與學前教育等，樓層與面積有限制',
+ '虎住二(附)':'沿裕農路、裕義路兩側；完成附帶條件後可依虎住三使用，未完成依虎住二',
+ '虎住三':'依臺南市施行細則容許使用，但不得作工業；基地最小面寬 20 公尺',
+ '虎住三(附)':'已完成附帶條件，依虎住三使用，不受 20 公尺面寬限制'
+}
+const houseRules=code=>code.startsWith('虎住')?code.split('／').map(c=>'<p><b class="lotname">'+c+'</b> '+ruleText[c]+'</p>').join(''):''
 function showZone(i){
- const [code,use,limits,area,points]=zones[i]
+ const [code,use,limits,size,points]=zones[i]
  const within=list=>list.map(([name,x,z])=>inside(x,z,points)?name:'').filter(Boolean)
  const names=[...new Set([
   ...projects.filter(p=>p[4].some(([,x,z])=>inside(x,z,points))).map(p=>p[0]),
@@ -368,10 +483,10 @@ function showZone(i){
  ])]
  selected=-1
  list.value=''
- details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+
- '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(area||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
+ details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+houseRules(code)+
+ '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(size||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
  lots.filter(([,x,z])=>inside(x,z,points)).map(([name,,,role,copy,link])=>'<p><b class="lotname">'+name+'</b><br>'+role+'。'+copy+' <a target="_blank" rel="noopener" href="'+link+'">來源</a></p>').join('')+
- '<small>分區為都市計畫用途，不代表現況。依 2026 年東區細部計畫公展計畫書，實際以核定圖及使用分區證明為準。邊界為示意。</small><p><a target="_blank" rel="noopener" href="'+planPage(60)+'">分區圖</a>　<a target="_blank" rel="noopener" href="'+planPage(72)+'">管制規定</a></p>'
+ '<small>分區為都市計畫用途，不代表現況。依 2026 年東區細部計畫公展計畫書，實際以核定圖及使用分區證明為準。邊界為示意。</small><p><a target="_blank" rel="noopener" href="'+planPage(zoneRegion(i)==='huwei'?10:60)+'">分區圖</a>　<a target="_blank" rel="noopener" href="'+planPage(72)+'">管制規定</a></p>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
@@ -385,13 +500,13 @@ const useLabels=zones.map(([code,use,,,points],i)=>{
  label.onclick=()=>showZone(i)
  container.append(label)
  const [x,z]=zoneCenter(points)
- return {label,use,center:new THREE.Vector3(x,4,z)}
+ return {label,use,area:zoneRegion(i),center:new THREE.Vector3(x,4,z)}
 })
 function setUse(active,filter=''){
  useMode=active
  useFilter=filter
  useButton.setAttribute('aria-pressed',String(active))
- zoneWalls.forEach((wall,i)=>{wall.visible=active&&(!filter||zones[i][1]===filter)})
+ zoneWalls.forEach((wall,i)=>{wall.visible=active&&zoneRegion(i)===area&&(!filter||zones[i][1]===filter)})
  for(const row of legend.querySelectorAll('button'))row.setAttribute('aria-pressed',String(active&&row.dataset.use===filter))
 }
 function showUses(active,filter=''){
@@ -400,9 +515,11 @@ function showUses(active,filter=''){
  setUse(active,filter)
  if(active&&!stay){
   document.querySelector('header small').textContent='都市計畫用途 · 點地塊看建蔽與容積'
-  controls.target.set(50,0,45)
-  const distance=Math.max(1290,900/camera.aspect)
-  camera.position.set(50,distance*.86,45+distance*.5)
+  const [x,z,least]=areas[area].use
+  const distance=Math.max(least,(area==='huwei'?1700:900)/camera.aspect)
+  controls.maxDistance=Math.max(controls.maxDistance,distance*1.3)
+  controls.target.set(x,0,z)
+  camera.position.set(x,distance*.86,z+distance*.5)
   controls.update()
  }
  render()
@@ -418,27 +535,34 @@ for(const [use,[name,color]] of Object.entries(uses)){
 }
 legend.insertAdjacentHTML('beforeend','<small>2026 年公展計畫書，非核定圖</small>')
 legend.open=innerWidth>720
+function showLegend(){
+ for(const row of legend.querySelectorAll('button'))row.hidden=!zones.some((zone,i)=>zone[1]===row.dataset.use&&zoneRegion(i)===area)
+}
+showLegend()
 function render(){
  renderer.render(scene,camera)
  document.querySelector('#compass').style.transform='rotate('+controls.getAzimuthalAngle()+'rad)'
  const used=[]
  const buildings=[...labels,...stations]
+ const here=item=>(item.area||'pingshi')===area
  for(const item of landMode?buildings:landLabels)item.label.hidden=true
+ for(const item of buildings)if(!here(item))item.label.hidden=true
  for(const item of useLabels)item.label.hidden=true
  const distance=camera.position.distanceTo(controls.target)
  const publicPins=amenityLabels.filter(({label,center},i)=>{
   label.hidden=true
-  if(selected>=0||landMode||useMode||sunMode||pickExtra)return false
+  if(area!=='pingshi'||selected>=0||landMode||useMode||sunMode||pickExtra)return false
   if(facilityMode)return i<16||distance<850
   return i<8||distance<500
  })
  if(facilityMode||useMode)for(const item of buildings)item.label.hidden=true
- const visible=useMode?useLabels.filter(item=>!useFilter||item.use===useFilter):facilityMode?publicPins:landMode?landLabels:[...buildings,...publicPins]
- visible.forEach(({center,label,group},i)=>{
+ const visible=useMode?useLabels.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...buildings.filter(here),...publicPins]
+ visible.forEach(item=>{
+  const {center,label,group}=item
   const p=center.clone().project(camera)
   const x=(p.x+1)*innerWidth/2
   let y=(1-p.y)*innerHeight/2-8
-  label.hidden=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&i!==selected
+  label.hidden=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]
   if(label.hidden)return
   const anchor=y
   const half=label.offsetWidth/2
@@ -467,6 +591,7 @@ resize()
 
 function openView(){
  const view=location.hash.slice(1)
+ if(view==='huwei')openArea('huwei')
  if(view==='use')showUses(true)
  else if(view==='facilities')showFacilities(true)
  else if(view==='corridor'){

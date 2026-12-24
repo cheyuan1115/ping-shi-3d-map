@@ -11,11 +11,36 @@ STORE = os.path.join(ROOT, 'data', 'sales.csv')
 SITE = 'https://plvr.land.moi.gov.tw/'
 STAR = '和宜世界巨星'
 # Text in the registered project name -> name on the map
-PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實薈・厚森', '夢公園': '清景麟夢公園', '艾美': '艾美新時代', '巨星': STAR}
+PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實薈・厚森', '夢公園': '清景麟夢公園', '艾美': '艾美新時代', '巨星': STAR,
+           '虎隱': '宗大虎隱', 'PARK626': '日東昇 Park626 森美', '春福裕境': '春福裕境', 'VA6': '永龍 VA6 巴哈', '舜之璽': '舜之璽', '府都KT': '府都KT',
+           '仰哲': '仰哲', '謙謙': '謙謙', '祥閤VII': '祥閤VII'}
+# Finished communities in Huweiliao, told apart by house number and completion date
+with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
+    COMMUNITIES = json.load(f)
+NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
 FIELDS = ['來源', '檔別', '交易標的', '土地位置建物門牌', '土地移轉總面積平方公尺', '交易年月日', '移轉層次', '總樓層數', '建築完成年月',
           '建物移轉總面積平方公尺', '總價元', '單價元平方公尺', '車位移轉總面積平方公尺', '備註', '編號', '建案名稱', '棟及號', '解約情形']
 PLACE = re.compile('平實|後甲三街')
 DIGITS = '零一二三四五六七八九'
+
+
+def short_address(text):
+    text = text.translate(NARROW).replace(' ', '').replace('臺南市', '').replace('東區', '')
+    found = re.search(r'^(.*?)(\d+)(?:之(\d+)號|號之(\d+)|號)', text)
+    return found[1] + found[2] + ''.join('-' + x for x in found.groups()[2:] if x) if found else text
+
+
+def community_of(row):
+    if not row['建築完成年月']:
+        return None
+    address = short_address(row['土地位置建物門牌'])
+    return next((name for name, c in COMMUNITIES.items()
+                 if row['建築完成年月'].zfill(7) == c['done'] and re.fullmatch(c['address'], address)), None)
+
+
+def presale_of(row):
+    name = (row.get('建案名稱') or '').upper()
+    return next((v for k, v in PRESALE.items() if k in name), None)
 
 
 def fetch(path):
@@ -38,8 +63,7 @@ def relevant(text, kind, source):
     for row in reader:
         if row['鄉鎮市區'] != '東區':
             continue
-        name = row.get('建案名稱') or ''
-        if PLACE.search(row['土地位置建物門牌']) or any(k in name for k in PRESALE):
+        if PLACE.search(row['土地位置建物門牌']) or presale_of(row) or kind == 'a' and community_of(row):
             yield {f: (row.get(f) or '').strip() for f in FIELDS} | {'來源': source, '檔別': kind}
 
 
@@ -127,14 +151,11 @@ def build(rows):
     seen = set()
     rows = [r for r in rows if r['編號'] and '建物' in r['交易標的'] or r['檔別'] == 'b']
 
-    def project_of(row):
-        return next((v for k, v in PRESALE.items() if k in row['建案名稱']), None)
-
     def is_star(row):
         return row['檔別'] == 'a' and row['建築完成年月'].startswith('11301') and PLACE.search(row['土地位置建物門牌'])
 
     def contract(row):
-        return project_of(row), row['棟及號'], row['移轉層次'], row['交易年月日'], row['總價元']
+        return presale_of(row), row['棟及號'], row['移轉層次'], row['交易年月日'], row['總價元']
 
     def add(name, row, building, unit):
         if row['編號'] in seen:
@@ -145,9 +166,10 @@ def build(rows):
         price = round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1)
         area = round((number(row, '建物移轉總面積平方公尺') - number(row, '車位移轉總面積平方公尺')) / 3.305785, 1)
         total = round(int(row['總價元']) / 1e4)
-        floor = floor_number(row['移轉層次'])
+        house = COMMUNITIES.get(name, {}).get('house')
+        floor = 0 if house else floor_number(row['移轉層次'])
         reason = ('解約' if row['解約情形'] else '特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註'])
-                  else '資料不全' if floor is None or price <= 0 else '一樓或店面' if floor == 1 or building == 'S' else '')
+                  else '資料不全' if floor is None or price <= 0 or area <= 0 else '非整戶' if house and total < 1000 else '一樓或店面' if floor == 1 or building == 'S' else '')
         if reason != '解約':
             units[name].append(unit)
         if reason:
@@ -156,6 +178,14 @@ def build(rows):
         else:
             sales[name].append([building, floor, month, price, area, total])
 
+    finished = collections.defaultdict(list)
+    for row in rows:
+        if row['檔別'] == 'a' and community_of(row):
+            finished[community_of(row)].append(row)
+    for name, found in finished.items():
+        for row in found:
+            add(name, row, '', row['土地位置建物門牌'].translate(NARROW))
+    same = {(name, r['交易年月日'], r['總價元']) for name, found in finished.items() for r in found}
     completed = [r for r in rows if is_star(r)]
     dates = {(r['交易年月日'], r['移轉層次']) for r in completed}
     prices = {(r['總價元'], r['移轉層次']) for r in completed}
@@ -164,10 +194,10 @@ def build(rows):
         add(STAR, row, '', row['土地位置建物門牌'])
     for row in rows:
         if row['檔別'] == 'a':
-            if not is_star(row):
+            if not is_star(row) and not community_of(row):
                 other['成屋 ' + re.sub('號.*', '號', row['土地位置建物門牌'])] += 1
             continue
-        name = project_of(row)
+        name = presale_of(row)
         if not name:
             other['預售 ' + (row['建案名稱'] or row['土地位置建物門牌'])] += 1
         elif name == STAR:
@@ -176,6 +206,12 @@ def build(rows):
                 add(name, row, '', completed[0]['土地位置建物門牌'])
         elif not row['解約情形'] and contract(row) in cancelled:
             continue
+        elif name in COMMUNITIES:
+            # A presale contract comes back in the completed-home file with the same date and total
+            # Skipped as well once every home has a completed-home record
+            homes = {short_address(r['土地位置建物門牌']) for r in finished[name]}
+            if (name, row['交易年月日'], row['總價元']) not in same and len(homes) < COMMUNITIES[name].get('units', 999):
+                add(name, row, '', (row['棟及號'], row['移轉層次']))
         else:
             add(name, row, (row['棟及號'] or '?')[0], (row['棟及號'], row['移轉層次']))
     for table in (sales, aside):
@@ -198,10 +234,10 @@ def main():
         if after < before * .98:
             raise SystemExit('%s dropped from %d to %d rows; nothing written' % (name, before, after))
     through = max(r['來源'] for r in rows if 'S' not in r['來源'])
-    order = [n for n in dict.fromkeys(PRESALE.values()) if sales[n]]
+    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES]) if sales[n]]
     dump = lambda table: ',\n'.join(" '%s':%s" % (n, json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if n in table)
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
-            '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD).\n'
+            '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'
             "const salesThrough='%s/%s/%s'\n" % (through[:4], through[4:6], through[6:]) +
             'const sales={\n' + dump(sales) + '\n}\n'
             '// Rows left out of the medians, with the reason in the last column. Floors are text.\n'

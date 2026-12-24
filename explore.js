@@ -38,6 +38,8 @@ const tenure={
  '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
  '嘉鑲｜平實段 32':['地上權',leased]
 }
+Object.assign(schedule,huweiSchedule)
+for(const name of Object.keys(huweiSchedule))tenure[name]=['所有權',owned]
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
 // Homes, shops and source note. Distinct registered units come from prices.js.
@@ -62,9 +64,11 @@ const homes={
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
+Object.assign(homes,huweiHomes)
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
+ if(finished.has(name))return '<p><b class="lotname">戶數</b> '+h[0]+' 戶<small>'+h[2]+'。實價登錄 2021 年起出現過其中 '+registered[name]+' 戶。</small></p>'
  const [units,shops,note]=h,sold=registered[name],total=units+shops,about=name==='國城寳實'?'約 ':''
  return '<p><b class="lotname">戶數</b> '+about+units.toLocaleString()+' 戶'+(shops?'，店面 '+shops+' 間':'')+
  (sold?'<br><b class="lotname">已登錄</b> '+sold+' 戶／共'+(about||' ')+total.toLocaleString()+' 戶（'+about+Math.round(sold/total*100)+'%）<br><span class="meter"><i style="width:'+sold/total*100+'%"></i></span>':'')+
@@ -108,7 +112,7 @@ focusProject=i=>{
  baseFocus(i)
  if(i<0)return
  const stats=priceStats(projects[i][0])
- details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
+ details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats&&houses.has(projects[i][0])?'<br><b class="lotname">實價</b> '+stats.count+' 筆，每戶總價中位數 '+wan(stats.total)+' 萬元':stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
 }
 
 // Registered prices
@@ -120,17 +124,20 @@ function priceStats(name,building='',low=0,high=99){
  const rows=(sales[name]||[]).filter(r=>(!building||r[0]===building)&&r[1]>=low&&r[1]<=high)
  if(!rows.length)return null
  const units=rows.map(r=>r[3])
- return {rows,count:rows.length,median:middle(units),min:Math.min(...units),max:Math.max(...units)}
+ return {rows,total:middle(rows.map(r=>r[5])),count:rows.length,median:middle(units),min:Math.min(...units),max:Math.max(...units)}
 }
 // Only these model towers carry the same letters as the registered sales.
 const towerOf=(name,part)=>name==='國城寳實'?part[0]:''
+const wan=n=>Math.round(n).toLocaleString()
 const PRICE=[25,70]
+// Whole houses are compared by total price (10,000 TWD).
+const HOUSE=[1500,5500]
 const grey=[92,108,122]
 function paintSkins(color,roofs){
  if(!skins.length)buildSkins()
  heatDate=''
  for(const skin of skins){
-  const on=standing(skin.index)&&(roofs||!skin.normal[1])
+  const on=projectArea(skin.index)===area&&standing(skin.index)&&(roofs||!skin.normal[1])
   skin.mesh.visible=on
   if(!on)continue
   const g=skin.canvas.getContext('2d'),image=g.createImageData(skin.cols,skin.rows)
@@ -142,16 +149,27 @@ function paintSkins(color,roofs){
 function paintPrices(){
  const cache=new Map()
  paintSkins((skin,i,j)=>{
-  const name=projects[skin.index][0],tower=towerOf(name,skin.part),key=name+tower+j
+  const name=projects[skin.index][0],tower=towerOf(name,skin.part),house=houses.has(name),key=name+tower+(house?'':j)
   if(!cache.has(key)){
-   const s=priceStats(name,tower,j+1,j+1)
-   cache.set(key,s?heatColor((s.median-PRICE[0])/(PRICE[1]-PRICE[0])):grey)
+   const s=house?priceStats(name):priceStats(name,tower,j+1,j+1)
+   cache.set(key,s&&house?heatColor((s.total-HOUSE[0])/(HOUSE[1]-HOUSE[0])):s?heatColor((s.median-PRICE[0])/(PRICE[1]-PRICE[0])):grey)
   }
   return cache.get(key)
  },false)
 }
 const month=m=>Math.floor(m/100)+'/'+String(m%100).padStart(2,'0')
+function showHouses(i){
+ const name=projects[i][0],s=priceStats(name)
+ selected=-1
+ const totals=s.rows.map(r=>r[5]),aside=setAside[name]||[],every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+
+ '<p>每戶總價中位數 <b>'+wan(s.total)+' 萬元</b><br>'+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）<br>建物每坪中位數 '+s.median.toFixed(1)+' 萬元</p>'+
+ '<table><tr><th>年月</th><th>建坪</th><th>萬／坪</th><th>總價萬</th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table>'+
+ (aside.length?'<p>* 未計入中位數。</p>':'')+'<p>透天含整塊土地，每坪單價不能和大樓直接比較。</p><small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次。只含 2021 年起的登記，依門牌與完工日歸戶。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ openDetails()
+}
 function showPrice(i,part,floor){
+ if(houses.has(projects[i][0]))return showHouses(i)
  const name=projects[i][0],tower=part?towerOf(name,part):'',s=priceStats(name,tower)
  selected=-1
  let html='<button aria-label="關閉">×</button><b>'+name+(tower?' '+tower+(tower==='公宅'?'':' 棟'):'')+'</b>'+tenureLine(name)+homeLine(name)
@@ -236,23 +254,37 @@ function enterTool(next){
    render()
   },30)
  }
- const distance=Math.max(1120,900/camera.aspect)
- controls.target.set(60,0,20)
- camera.position.set(60-distance*.5,distance*.62,20+distance*.62)
+ aimTool()
  controls.update()
  refreshMode()
 }
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
-for(const name of Object.keys(sales).sort((a,b)=>priceStats(b).median-priceStats(a).median)){
- const s=priceStats(name),row=document.createElement('button')
- row.innerHTML='<span>'+name+' '+tenureTag(name)+'</span><b>'+s.median.toFixed(1)+'</b><small>'+s.count+' 筆</small>'
+function addPriceRow(name,place){
+ const s=priceStats(name),house=houses.has(name),row=document.createElement('button')
+ row.innerHTML='<span>'+name+(area==='huwei'?'':' '+tenureTag(name))+'</span><b>'+(house?wan(s.total):s.median.toFixed(1))+'</b><small>'+s.count+' 筆</small>'
  row.onclick=()=>{
   const i=projects.findIndex(p=>p[0]===name)
   if(!standing(i))setYear(2033)
   showPrice(i,null,0)
  }
- document.querySelector('#priceList').append(row)
+ place.append(row)
 }
+function listPrices(){
+ const names=Object.keys(sales).filter(name=>projectArea(projects.findIndex(p=>p[0]===name))===area)
+ const flats=document.querySelector('#priceList'),rows=document.querySelector('#houseList')
+ flats.textContent=rows.textContent=''
+ for(const name of names.filter(n=>!houses.has(n)).sort((a,b)=>priceStats(b).median-priceStats(a).median))addPriceRow(name,flats)
+ for(const name of names.filter(n=>houses.has(n)).sort((a,b)=>priceStats(b).total-priceStats(a).total))addPriceRow(name,rows)
+ document.querySelector('#houses').hidden=area!=='huwei'
+ document.querySelector('#flatNote').hidden=area==='huwei'
+}
+listPrices()
+const sunArea=areaChanged
+areaChanged=()=>{
+ sunArea()
+ listPrices()
+}
+if(area!=='pingshi')areaChanged()
 document.querySelector('#through').textContent='登記資料至 '+salesThrough+'。'
 function openTool(){
  const item=tools[location.hash.slice(1)]
