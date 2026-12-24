@@ -29,7 +29,7 @@ const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][M
 
 // Building heights on a 2 m grid, used to test whether a point can see the sun.
 const FIELD={x:-900,z:-900,size:900,step:2}
-const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220]}
+const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220],anping:[-7640,-20]}
 let heights=null
 function buildHeights(){
  const c=document.createElement('canvas')
@@ -111,7 +111,7 @@ const heatInput=sunPanel.querySelector('[type=checkbox]')
 const playButton=sunPanel.querySelector('#sunPlay')
 const sunText=sunPanel.querySelector('output')
 const plainSun={color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
-const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6}}
+const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6}}
 const HEAT={...heats.pingshi}
 const heatCanvas=document.createElement('canvas')
 heatCanvas.width=HEAT.w
@@ -330,7 +330,7 @@ pickSun=ray=>{
  const now=sunHours(point.x,point.y,point.z,normal,date)
  const rows=[['春分','03-20'],['夏至','06-21'],['秋分','09-23'],['冬至','12-22']].map(([name,day])=>'<tr><th>'+name+'</th><td>'+sunHours(point.x,point.y,point.z,normal,year+'-'+day).hours.toFixed(1)+' 小時</td></tr>').join('')
  selected=-1
- details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意'+({huwei:'，灰色建物除登錄有樓層者外一律假設 4 層',zhengzi:'，灰色建物樓層依計畫圖的地形圖標註'}[area]||'')+'，不能當作選屋或法定日照依據。</small>'
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意'+({huwei:'，灰色建物除登錄有樓層者外一律假設 4 層',zhengzi:'，灰色建物樓層依計畫圖的地形圖標註',anping:'，灰色建物樓層依計畫圖的地形圖標註，新建物除登錄有樓層者外多為假設'}[area]||'')+'，不能當作選屋或法定日照依據。</small>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
