@@ -38,7 +38,7 @@
 #transit #price[aria-pressed=true]{background:#ff9f9a;color:#33100e}
 #timeline{display:flex;align-items:center;gap:7px;padding:0 11px;border:1px solid #b9d0de;border-radius:9px;background:#07192bf5;font-size:14px;min-height:36px}
 #timeline input{width:110px;accent-color:#e8f3fa}#yearText{min-width:62px;font-weight:bold}
-article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool{position:fixed;left:16px;bottom:34px;width:290px;padding:12px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
+article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.tenure{display:inline-block;flex:none;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:bold;background:#46586a;color:#e8f3fa}.tool .own,.own{background:#8fe3b5;color:#0d2a1c}.tool .lease,.lease{background:#ffc27a;color:#33200a}.tool{position:fixed;left:16px;bottom:34px;width:290px;padding:12px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
 .tool[hidden],.tool [hidden]{display:none}.tool>b{font-size:15px}.tool>small{font-size:12px;line-height:1.5}
 .tool button{display:flex;width:100%;align-items:baseline;gap:8px;margin-top:4px;padding:6px 9px;text-align:left}.tool button span{flex:1}.tool button b{font-size:15px}.tool button small{display:inline;margin:0;min-width:46px;text-align:right}.tool button:hover small{color:inherit}
 .tool .scale{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:12px}.tool .scale i{flex:1;height:9px;border-radius:5px}
@@ -71,7 +71,7 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool{position:fix
 </section><section id="pricePanel" class="tool" aria-label="實價登錄" hidden>
 <b>每坪中位數（萬元）</b><div id="priceList"></div>
 <p class="scale"><span>25</span><i class="warm"></i><span>70</span></p>
-<small>樓面顏色為該樓層成交中位數，灰色沒有登錄。國城寳實分棟計算，其他為全案合計。清景麟、艾美為地上權。</small>
+<small>樓面顏色為該樓層成交中位數，灰色沒有登錄。國城寳實分棟計算，其他為全案合計。</small>
 </section>
 <select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
 <nav><button id="reset">全景</button><button id="plan">正北俯視</button><button id="names">隱藏案名</button><a href="map.html">街道定位</a></nav>

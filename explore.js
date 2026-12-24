@@ -13,6 +13,33 @@ const schedule={
  '艾美新時代':[2027,'預計 2027 年下半年'],
  '清景麟夢公園':[2027,'預計 2027 年 6 月（591 建案資料）']
 }
+// Tenure label and the evidence behind it.
+const press='<a target="_blank" rel="noopener" href="https://news.nextapple.com/property/20261019/E354F72184838881F23B611A64421516">媒體 2026 年 10 月報導</a>'
+const owned='實價登錄每筆都有移轉土地'
+const leased='國有地設定地上權，買方沒有土地所有權'
+const rented='只租不售'
+const tenure={
+ '平實轉運站':['不出售住宅','國有土地，BOT 案'],
+ '國城寳實':['所有權',owned+'。15 層公宅為社會住宅，不出售'],
+ '國城都更｜5、6 地號':['待確認','尚無成交登錄'],
+ '達麗 R10':['待確認','尚無成交登錄'],
+ '宜居後甲・R10 公宅':['社會住宅',rented],
+ '達麗 R11':['待確認','尚無成交登錄'],
+ '平實薈・厚森':['所有權','依'+press+'，尚無成交登錄'],
+ '國泰平實':['所有權','依'+press+'，尚未推案'],
+ '和宜世界巨星':['所有權',owned],
+ '浩瀚無極':['所有權',owned],
+ '平實安居 A':['社會住宅',rented],
+ '平實安居 B':['社會住宅',rented],
+ '平實安居 C':['社會住宅',rented],
+ '平實安居 D':['社會住宅',rented],
+ '艾美新時代':['地上權',leased],
+ '清景麟夢公園':['地上權',leased],
+ '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
+ '嘉鑲｜平實段 32':['地上權',leased]
+}
+const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
+const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
 const due=i=>schedule[projects[i][0]]||[null,'尚未查到公開日期']
 const yearInput=document.querySelector('#year')
 const yearText=document.querySelector('#yearText')
@@ -51,7 +78,7 @@ focusProject=i=>{
  baseFocus(i)
  if(i<0)return
  const stats=priceStats(projects[i][0])
- details.querySelector('p').insertAdjacentHTML('afterend','<p><b class="lotname">完工</b> '+due(i)[1]+(stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
+ details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
 }
 
 // Registered prices
@@ -97,8 +124,8 @@ const month=m=>Math.floor(m/100)+'/'+String(m%100).padStart(2,'0')
 function showPrice(i,part,floor){
  const name=projects[i][0],tower=part?towerOf(name,part):'',s=priceStats(name,tower)
  selected=-1
- let html='<button aria-label="關閉">×</button><b>'+name+(tower?' '+tower+' 棟':'')+'</b>'
- if(!s)html+='<p>官方資料沒有這棟的住宅成交登錄。'+(/安居|公宅/.test(name+(part?part[0]:''))?'社會住宅只租不售。':'')+'</p><p>完工：'+due(i)[1]+'</p>'
+ let html='<button aria-label="關閉">×</button><b>'+name+(tower?' '+tower+(tower==='公宅'?'':' 棟'):'')+'</b>'+tenureLine(name)
+ if(!s)html+='<p>官方資料沒有這棟的住宅成交登錄。'+(tenure[name][0]!=='社會住宅'&&part&&part[0]==='公宅'?'社會住宅只租不售。':'')+'</p><p>完工：'+due(i)[1]+'</p>'
  else{
   const top=part?part[6]:Math.max(...projects[i][4].map(p=>p[6])),a=Math.round(top/3),b=Math.round(top*2/3)
   const line=(label,x)=>'<tr><td>'+label+'</td><td>'+(x?x.count:0)+'</td><td>'+(x?x.median.toFixed(1):'－')+'</td></tr>'
@@ -120,7 +147,7 @@ function showPrice(i,part,floor){
    html+='<table><tr><th>簽約時間</th><th>筆數</th><th>萬元／坪</th></tr>'+part('完工前',r=>r[2]<202401)+part('完工後',r=>r[2]>=202401)+'</table><p>全案 176 戶（含店面）都有成交登錄，官方共 184 筆。另 16 筆為店面或特殊關係交易，未計入。多數成交在 2021 年，全案中位數低於近年行情。</p>'
   }
   html+='<details><summary>全部 '+s.count+' 筆成交</summary><table><tr><th>年月</th><th>樓</th><th>坪</th><th>萬／坪</th><th>總價萬</th></tr>'+[...s.rows].reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+r[1]+'</td><td>'+r[4]+'</td><td>'+r[3].toFixed(1)+'</td><td>'+r[5].toLocaleString()+'</td></tr>').join('')+'</table></details>'
-  if(/艾美|清景麟/.test(name))html+='<p>這是地上權住宅，沒有土地所有權，不能和一般產權直接比價。</p>'
+  if(/艾美|清景麟/.test(name))html+='<p>地上權和所有權住宅不能直接比價。</p>'
  }
  details.innerHTML=html+'<small>內政部實價登錄，資料至 2026 年第 3 季檔案。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
@@ -186,7 +213,7 @@ function enterTool(next){
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
 for(const name of ['國城寳實','浩瀚無極','和宜世界巨星','清景麟夢公園','艾美新時代']){
  const s=priceStats(name),row=document.createElement('button')
- row.innerHTML='<span>'+name+'</span><b>'+s.median.toFixed(1)+'</b><small>'+s.count+' 筆</small>'
+ row.innerHTML='<span>'+name+' '+tenureTag(name)+'</span><b>'+s.median.toFixed(1)+'</b><small>'+s.count+' 筆</small>'
  row.onclick=()=>{
   const i=projects.findIndex(p=>p[0]===name)
   if(!standing(i))setYear(2033)
