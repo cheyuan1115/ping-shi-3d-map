@@ -5,13 +5,15 @@ data/city/address.json.gz holds the city's official house-number coordinates in 
 register.json.gz the city's register of building management committees joined to its occupancy permits,
 places.json hand-placed presale projects: [x, z], or [x, z, 查得門牌 or 查得路口, page that states it].
 """
-import collections, csv, datetime, glob, gzip, io, json, math, os, re, statistics, subprocess, sys
+import collections, csv, datetime, glob, gzip, hashlib, io, json, math, os, re, statistics, subprocess, sys
 import update_prices as base
 
 HERE = os.path.join(base.ROOT, 'data', 'city')
 DISTRICTS = {'東區': 'east', '中西區': 'west', '北區': 'north', '安南區': 'annan'}
 FIELDS = ['檔別', '鄉鎮市區', '交易標的', '土地位置建物門牌', '土地移轉總面積平方公尺', '交易年月日', '移轉層次', '總樓層數', '建物型態', '建築完成年月',
           '建物移轉總面積平方公尺', '總價元', '單價元平方公尺', '車位移轉總面積平方公尺', '車位總價元', '建物現況格局-房', '備註', '編號', '建案名稱', '棟及號', '解約情形']
+# Sales signed before this month go to a second file that the page loads only when asked
+SPLIT = 202101
 SPECIAL = re.compile('親友|親屬|員工|特殊關係|共有人|二親等|持分')
 
 
@@ -62,6 +64,13 @@ def storeys(row):
     return int(text) if text.isdigit() else base.floor_number(text) or 0
 
 
+def kind_of(row):
+    kind = row['建物型態'].split('(')[0]
+    if kind == '套房':
+        kind = '住宅大樓' if storeys(row) > 10 else '華廈' if storeys(row) > 5 else '公寓'
+    return kind
+
+
 def locate(address, table):
     return table.get(address) or table.get(re.sub(r'-\d+$', '', address))
 
@@ -78,7 +87,7 @@ def record(row):
     area = (number('建物移轉總面積平方公尺') - number('車位移轉總面積平方公尺')) / 3.305785
     total = round(int(row['總價元'] or 0) / 1e4)
     floor = 0 if house else base.floor_number(row['移轉層次']) or 0
-    reason = ('解約' if row['解約情形'] else '特殊關係' if SPECIAL.search(row['備註']) else '資料不全' if area <= 0 or total <= 0
+    reason = ('解約' if row['解約情形'] else '日期異常' if month_of(row) < 200901 else '特殊關係' if SPECIAL.search(row['備註']) else '資料不全' if area <= 0 or total <= 0
               else '非整戶' if house and (total < 300 or area < 12) else '一樓或店面' if not house and floor == 1
               else '資料不全' if not house and (not floor or not number('單價元平方公尺')) else '')
     text = row['土地位置建物門牌'].translate(base.NARROW).replace(' ', '')
@@ -155,7 +164,7 @@ def label(addresses):
 
 
 def build(rows, addresses, register=(), places={}):
-    seen, output, notes = set(), {}, {}
+    seen, output, history, notes = set(), {}, {}, {}
     unique = []
     for row in rows:
         key = row['檔別'], row['編號']
@@ -167,7 +176,8 @@ def build(rows, addresses, register=(), places={}):
     for district, slug in DISTRICTS.items():
         table = addresses[district]
         done = [r for r in unique if r['鄉鎮市區'] == district and r['檔別'] == 'a']
-        presale = [r for r in unique if r['鄉鎮市區'] == district and r['檔別'] == 'b']
+        # Presale rows before 2018 carry no project name, so they cannot be grouped
+        presale = [r for r in unique if r['鄉鎮市區'] == district and r['檔別'] == 'b' and (r['建案名稱'] or month_of(r) >= SPLIT)]
         placed, lost = collections.defaultdict(list), 0
         for r in done:
             place = locate(short(r), table)
@@ -184,7 +194,7 @@ def build(rows, addresses, register=(), places={}):
         found, rest = [], []
         for (house, stem), items in placed.items():
             for group in clusters(items, 40 if house else 60):
-                homes = {short(r) if house else r['土地位置建物門牌'] for *_, r in group}
+                homes = {short(r) if house else short(r) + re.sub('^.*?號', '', record(r)[0]) for *_, r in group}
                 if len(homes) < 3 or house and stem.startswith('none'):
                     rest += group
                     continue
@@ -226,7 +236,7 @@ def build(rows, addresses, register=(), places={}):
                 for r in projects[name]:
                     if (r['交易年月日'], r['總價元']) not in have and not {(level(r), r['交易年月日']), (level(r), r['總價元'])} & near:
                         records.append(record(r))
-            kind = '透天' if house else mode([r['建物型態'].split('(')[0] for *_, r in group])
+            kind = '透天' if house else mode([kind_of(r) for *_, r in group])
             floors = mode([storeys(r) for *_, r in group])
             communities.append([name or label(sorted({short(r) for *_, r in group})), 1 if name else 0, kind, round(statistics.median(x for x, *_ in group)),
                                 round(statistics.median(z for _, z, _ in group)), floors, int(stem[:3]) + 1911 if stem[:3].isdigit() else 0, len(homes),
@@ -266,7 +276,7 @@ def build(rows, addresses, register=(), places={}):
             entries.sort(key=lambda e: (e[0], -e[1][5]))
             c, first = communities[i], entries[0][1]
             names = list(dict.fromkeys(e[1][0].replace('?', '□') for e in entries))
-            c[9:] = [names[:4], first[5] if len(names) == 1 else 0, first[6], first[7], first[8]]
+            c[9:] = [names[:12], first[5] if len(names) == 1 else 0, first[6], first[7], first[8]]
             if not c[1]:
                 c[0], c[1] = names[0], 4
         have = {n for c in communities for n in c[9]}
@@ -293,7 +303,7 @@ def build(rows, addresses, register=(), places={}):
                      round(place[0]) if place else None, round(place[1]) if place else None, mode([storeys(r) for r in group]), 0,
                      len({(r['棟及號'], r['移轉層次']) for r in group if not r['解約情形']}), records, []]
             (communities if place else missing).append(entry)
-        single = [[round(x), round(z), short(r), r['建物型態'].split('(')[0].replace('透天厝', '透天'), int(r['建築完成年月'].zfill(7)[:3]) + 1911 if r['建築完成年月'] else 0, *record(r)[1:]] for x, z, r in rest]
+        single = [[round(x), round(z), short(r), kind_of(r).replace('透天厝', '透天'), int(r['建築完成年月'].zfill(7)[:3]) + 1911 if r['建築完成年月'] else 0, *record(r)[1:]] for x, z, r in rest]
         keys = 'name source kind x z floors year homes sales official households height site permit'.split()
         pack = lambda c, i=None: {k: v for k, v in zip(keys, c) if v or k in ('x', 'z', 'source', 'sales')} | ({'points': points[i]} if len(points.get(i, ())) > 1 else {})
         communities = [pack(c, i) for i, c in enumerate(communities)]
@@ -301,10 +311,18 @@ def build(rows, addresses, register=(), places={}):
             if c['source'] in (7, 8):
                 c['link'] = places[c['name']][3]
         missing = [pack(c) for c in missing]
-        output[slug] = {'district': district, 'communities': communities, 'unplaced': missing, 'singles': single}
+        old = {}
+        for i, c in enumerate(communities + missing):
+            past = [r for r in c['sales'] if r[2] < SPLIT]
+            c['sales'] = [r for r in c['sales'] if r[2] >= SPLIT]
+            if past:
+                c['old'] = sum(not r[8] for r in past)
+                old[i] = past
+        output[slug] = {'district': district, 'communities': communities, 'unplaced': missing, 'singles': [s for s in single if s[6] >= SPLIT]}
+        history[slug] = {'sales': old, 'singles': [s for s in single if s[6] < SPLIT]}
         notes[district] = dict(completed=len(done), notfound=lost, communities=len(communities), named=sum(c['source'] > 0 for c in communities), registered=len(matched), extra=sum(c['source'] == 5 for c in communities),
                                houses=sum('透天' in c['kind'] for c in communities), grouped=len(done) - lost - len(rest), presale=len(presale), unplaced=len(missing))
-    return output, notes
+    return output, history, notes
 
 
 def refresh():
@@ -362,7 +380,7 @@ def main():
         if os.path.exists(path):
             with open(path, encoding='utf-8') as f:
                 data = json.load(f)
-            before[slug] = sum(len(c['sales']) for c in data['communities'] + data['unplaced']) + len(data['singles'])
+            before[slug] = data.get('rows', 0)
             through = max(through, data['through'])
     if '--offline' not in sys.argv:
         through = max(through, refresh())
@@ -370,14 +388,20 @@ def main():
         through = max(os.path.basename(p)[:8] for p in glob.glob(os.path.join(HERE, 'raw', '20*.gz')))
     with open(os.path.join(HERE, 'places.json'), encoding='utf-8') as f:
         places = json.load(f)
-    output, notes = build(read_raw(), load('address.json.gz'), load('register.json.gz'), places)
+    output, history, notes = build(read_raw(), load('address.json.gz'), load('register.json.gz'), places)
     for slug, data in output.items():
-        count = sum(len(c['sales']) for c in data['communities'] + data['unplaced']) + len(data['singles'])
+        past = history[slug]
+        count = data['rows'] = (sum(len(c['sales']) for c in data['communities'] + data['unplaced']) + len(data['singles'])
+                                + sum(map(len, past['sales'].values())) + len(past['singles']))
         if count < before.get(slug, 0) * .98:
             raise SystemExit('city %s dropped from %d to %d; nothing written' % (slug, before[slug], count))
     for slug, data in output.items():
-        with open(os.path.join(folder, slug + '.json'), 'w', encoding='utf-8', newline='\n') as f:
-            json.dump({'through': through} | data, f, ensure_ascii=False, separators=(',', ':'))
+        # The stamp tells the page that both files come from the same run
+        text = json.dumps(history[slug], ensure_ascii=False, separators=(',', ':'))
+        stamp = hashlib.md5((text + json.dumps(data, ensure_ascii=False)).encode()).hexdigest()[:8]
+        for name, content in ((slug, {'through': through, 'stamp': stamp} | data), (slug + '-old', {'stamp': stamp} | history[slug])):
+            with open(os.path.join(folder, name + '.json'), 'w', encoding='utf-8', newline='\n') as f:
+                json.dump(content, f, ensure_ascii=False, separators=(',', ':'))
     lines = ['%s：社區 %d 處（有案名 %d），成屋成交 %d 筆、預售 %d 筆' % (d, n['communities'], n['named'], n['completed'], n['presale']) for d, n in notes.items()]
     print('\n'.join(['全區資料至 ' + through] + lines))
     if os.environ.get('GITHUB_STEP_SUMMARY'):
