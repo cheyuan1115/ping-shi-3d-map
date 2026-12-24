@@ -1,11 +1,19 @@
-// Two areas share one scene. Entries from huwei.js come after those of Ping-shi.
+// Three areas share one scene. Entries follow the order Ping-shi, Huweiliao, Jiufenzi; areaStart holds where each begins.
 const areas={
- pingshi:{title:'平實園區 · 建築模型',aim:[0,0],reach:620,far:1700,sun:830,home:[0,22,30],use:[50,45,1290],tool:[60,20,1120]},
- huwei:{title:'虎尾寮重劃區 · 建築模型',aim:[740,1270],reach:930,far:2900,sun:1500,home:[740,0,1270],use:[740,1270,2350],tool:[740,1270,1900]}
+ pingshi:{title:'平實園區 · 建築模型',aim:[0,0],reach:620,far:1700,sun:830,wide:900,home:[0,22,30],use:[50,45,1290],tool:[60,20,1120]},
+ huwei:{title:'虎尾寮重劃區 · 建築模型',aim:[740,1270],reach:930,far:2900,sun:1500,wide:1700,home:[740,0,1270],use:[740,1270,2350],tool:[740,1270,1900]},
+ jiufen:{title:'九份子重劃區 · 建築模型',aim:[-5700,-2840],reach:930,far:2900,sun:1500,wide:1500,home:[-5700,0,-2840],use:[-5700,-2840,2050],tool:[-5700,-2840,1750]}
 }
 let area='pingshi'
-const projectArea=i=>i<areaStart.projects?'pingshi':'huwei'
-const zoneRegion=i=>i<areaStart.zones?'pingshi':'huwei'
+const areaOf=kind=>i=>i<areaStart.huwei[kind]?'pingshi':i<areaStart.jiufen[kind]?'huwei':'jiufen'
+const projectArea=areaOf('projects')
+const zoneRegion=areaOf('zones')
+// A building part is [label,x,z,width,depth,height,floors,degrees]; u and v run along its width and depth.
+const turned=part=>(part[7]||0)*Math.PI/180
+function partPoint(part,u,v){
+ const a=turned(part),c=Math.cos(a),s=Math.sin(a)
+ return [part[1]+u*c-v*s,part[2]+u*s+v*c]
+}
 const scene = new THREE.Scene()
 const sky=document.createElement('canvas')
 sky.width=4
@@ -57,10 +65,11 @@ function solid(color){
  if(!materials.has(color)) materials.set(color,new THREE.MeshLambertMaterial({color}))
  return materials.get(color)
 }
-function block(x,y,z,w,h,d,material){
+function block(x,y,z,w,h,d,material,turn=0){
  const mesh=new THREE.Mesh(cube,material)
  mesh.scale.set(w,h,d)
  mesh.position.set(x,y+h/2,z)
+ mesh.rotation.y=-turn
  mesh.castShadow=mesh.receiveShadow=true
  scene.add(mesh)
  return mesh
@@ -157,6 +166,38 @@ const floor2=new THREE.Mesh(new THREE.PlaneGeometry(south.w,south.h),new THREE.M
 floor2.rotation.x=-Math.PI/2
 floor2.position.set(south.x+south.w/2,.1,south.z+south.h/2)
 scene.add(floor2)
+// Ground of the Jiufenzi area, with its ponds and drainage channel
+const west={x:-6520,z:-3680,w:1620,h:1660}
+const ground3=document.createElement('canvas')
+ground3.width=west.w*2
+ground3.height=west.h*2
+ctx=ground3.getContext('2d')
+ctx.scale(2,2)
+ctx.translate(-west.x,-west.z)
+ctx.fillStyle='#203b54'
+ctx.fillRect(west.x,west.z,west.w,west.h)
+drawZones()
+// Fish ponds around the area stay darker than the water inside it
+for(const points of [...jiufen.ponds,...jiufen.water]){
+ const near=jiufen.water.includes(points)
+ path(points)
+ ctx.closePath()
+ ctx.fillStyle=near?'#2d7ba3':'#234a66'
+ ctx.fill()
+ ctx.strokeStyle=near?'#8fc7dc':'#35627f'
+ ctx.lineWidth=1
+ ctx.stroke()
+}
+drawRoads(jiufen.roads)
+for(const [name,x,z,angle,size] of jiufen.captions)caption(name,x,z,angle,size)
+ctx=firstContext
+const texture3=new THREE.CanvasTexture(ground3)
+texture3.colorSpace=THREE.SRGBColorSpace
+texture3.anisotropy=8
+const floor3=new THREE.Mesh(new THREE.PlaneGeometry(west.w,west.h),new THREE.MeshBasicMaterial({map:texture3}))
+floor3.rotation.x=-Math.PI/2
+floor3.position.set(west.x+west.w/2,.1,west.z+west.h/2)
+scene.add(floor3)
 const shade=new THREE.Mesh(floor.geometry,new THREE.ShadowMaterial({color:0x04101f,opacity:.42,depthWrite:false}))
 shade.rotation.x=-Math.PI/2
 shade.position.y=.2
@@ -174,7 +215,8 @@ for(const [height,points] of district.buildings){
 const blockMeshes=[]
 const plainColor=0x5b7d9b
 const cells=new Map()
-for(const [height,points,block] of huwei.buildings){
+const greyBuildings=[...huwei.buildings,...jiufen.buildings.map(([height,points,block])=>[height,points,block<0?-1:block+areaStart.jiufen.blocks])]
+for(const [height,points,block] of greyBuildings){
  const key=block>=0?'block'+block:Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
  const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:height,bevelEnabled:false})
  geometry.rotateX(-Math.PI/2)
@@ -193,14 +235,14 @@ for(const [key,cell] of cells){
   blockMeshes.push(mass)
  }
 }
-// Trees on a jittered 11 m grid inside the parks of the second area
+// Trees on a jittered 11 m grid inside the parks of the second and third areas, not in the water
 const parkTrees=[]
-zones.slice(areaStart.zones).forEach(([,use,,,points])=>{
+zones.slice(areaStart.huwei.zones).forEach(([,use,,,points])=>{
  if(use!=='park')return
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
  for(let x=Math.min(...xs)+4;x<Math.max(...xs);x+=11)for(let z=Math.min(...zs)+4;z<Math.max(...zs);z+=11){
   const a=x+Math.sin(x*12.9+z*78.2)*4,b=z+Math.sin(x*39.3+z*11.1)*4
-  if([[4,0],[-4,0],[0,4],[0,-4]].every(([i,j])=>inside(a+i,b+j,points)))parkTrees.push([a,b])
+  if([[4,0],[-4,0],[0,4],[0,-4]].every(([i,j])=>inside(a+i,b+j,points)&&!jiufen.water.some(pond=>inside(a+i,b+j,pond))))parkTrees.push([a,b])
  }
 })
 const grove=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),parkTrees.length)
@@ -232,7 +274,7 @@ trees.count=treeCount
 trees.castShadow=true
 scene.add(trees)
 function facade(span,levels,kind){
- const key=[span,levels,kind].join('/')
+ const windows=Math.round(span/3.8),key=[windows,levels,kind].join('/')
  if(materials.has(key))return materials.get(key)
  const tile=document.createElement('canvas')
  tile.width=128
@@ -254,7 +296,7 @@ function facade(span,levels,kind){
  const map=new THREE.CanvasTexture(tile)
  map.colorSpace=THREE.SRGBColorSpace
  map.wrapS=map.wrapT=THREE.RepeatWrapping
- map.repeat.set(Math.round(span/3.8),levels)
+ map.repeat.set(windows,levels)
  map.anisotropy=8
  const mat=new THREE.MeshLambertMaterial({map})
  materials.set(key,mat)
@@ -266,7 +308,7 @@ const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
-const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區'].map(name=>{
+const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','九份子大樓與華廈','九份子透天社區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  list.append(group)
@@ -278,25 +320,30 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
  label.textContent=name
  label.onclick=()=>focusProject(i)
  document.querySelector('#labels').append(label)
- groups[projectArea(i)==='pingshi'?0:houses.has(name)?2:1].append(new Option(name,i))
+ groups[{pingshi:0,huwei:1,jiufen:3}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
  const center=new THREE.Vector3()
  const before=scene.children.length
- for(const [,x,z,w,d,h,levels] of parts){
+ for(const part of parts){
+  const [,x,z,w,d,h,levels]=part,turn=turned(part)
+  const piece=(u,y,v,wide,high,deep,material)=>{
+   const [a,b]=partPoint(part,u,v)
+   return block(a,y,b,wide,high,deep,material,turn)
+  }
   const east=facade(d,levels,i%4)
   const north=facade(w,levels,i%4)
-  const tower=block(x,0,z,w,h,d,[east,east,roof,roof,north,north])
-  tower.userData.index=i
+  const tower=piece(0,0,0,w,h,d,[east,east,roof,roof,north,north])
+  Object.assign(tower.userData,{index:i,part})
   pickable.push(tower)
   center.x+=x/parts.length
   center.z+=z/parts.length
   center.y=Math.max(center.y,h)
   if(i===0 && h===19)continue
-  block(x,h-.65,z,w+.5,.65,d+.5,roof)
-  block(x,h,z,w*.39,2.4,d*.29,solid(0x8296a1))
-  block(x-w*.32,h,z+d*.26,w*.19,.25,d*.28,solid(0x55876e))
+  piece(0,h-.65,0,w+.5,.65,d+.5,roof)
+  piece(0,h,0,w*.39,2.4,d*.29,solid(0x8296a1))
+  piece(-w*.32,h,d*.26,w*.19,.25,d*.28,solid(0x55876e))
   for(const side of [-1,1]){
-   block(x+side*(w/2-.5),0,z,1.35,h,1.65,roof)
-   block(x,0,z+side*(d/2-.5),1.5,h,1.45,roof)
+   piece(side*(w/2-.5),0,0,1.35,h,1.65,roof)
+   piece(0,0,side*(d/2-.5),1.5,h,1.45,roof)
   }
  }
  projectMeshes.push(scene.children.slice(before))
@@ -331,10 +378,11 @@ function overview(top=false){
  details.hidden=true
  list.value=''
  const ratio=innerWidth/innerHeight
- if(area==='huwei'){
-  const [x,,z]=areas.huwei.home
+ if(area!=='pingshi'){
+  const [x,,z]=areas[area].home
   top=top||ratio<.85
-  const distance=Math.max(top?2560:2050,top?1700/ratio:2600/ratio)
+  const [low,high,across]=area==='huwei'?[2050,2560,2600]:[1700,2150,2150]
+  const distance=Math.max(top?high:low,top?1700/ratio:across/ratio)
   controls.target.set(x,0,z)
   camera.position.set(top?x:x-distance*.62,top?distance:distance*.62,top?z+1:z+distance*.42)
   controls.maxDistance=distance*1.5
@@ -383,8 +431,9 @@ const facilityButton=document.querySelector('#amenities')
 const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
 const ownFacilities=facilities.length
-facilities.push(...huweiFacilities)
-const facilityGroups=['平實園區','虎尾寮'].map(name=>{
+facilities.push(...huweiFacilities,...jiufenFacilities)
+const facilityArea=i=>i<ownFacilities?'pingshi':i<ownFacilities+huweiFacilities.length?'huwei':'jiufen'
+const facilityGroups=['平實園區','虎尾寮','九份子'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  facilityList.append(group)
@@ -395,11 +444,11 @@ const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
  label.className='label facility'+([5,7,8,11].includes(i)?' planning':'')
  label.textContent=name
  container.append(label)
- facilityGroups[i<ownFacilities?0:1].append(new Option(name,i))
+ facilityGroups[Object.keys(areas).indexOf(facilityArea(i))].append(new Option(name,i))
  label.onclick=()=>{
   selected=-1
-  if(area!==(i<ownFacilities?'pingshi':'huwei')){
-   openArea(i<ownFacilities?'pingshi':'huwei')
+  if(area!==facilityArea(i)){
+   openArea(facilityArea(i))
    showFacilities(true)
   }
   facilityList.selectedIndex=i+1
@@ -413,7 +462,7 @@ const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
   controls.update()
   render()
  }
- return {label,area:i<ownFacilities?'pingshi':'huwei',center:new THREE.Vector3(x,height,z)}
+ return {label,area:facilityArea(i),center:new THREE.Vector3(x,height,z)}
 })
 facilityList.onchange=()=>{
  const item=amenityLabels[facilityList.selectedIndex-1]
@@ -432,11 +481,11 @@ function showFacilities(active){
  if(!active)return
  setFacilities(true)
  document.querySelector('header small').textContent='點選設施看近景 · 用地邊界示意'
- if(area==='huwei'){
-  const distance=Math.max(2250,1700/camera.aspect)
+ if(area!=='pingshi'){
+  const [x,z,least]=areas[area].use,distance=Math.max(least-100,areas[area].wide/camera.aspect)
   controls.maxDistance=distance*1.4
-  controls.target.set(740,0,1270)
-  camera.position.set(740,distance*.9,1270+distance*.36)
+  controls.target.set(x,0,z)
+  camera.position.set(x,distance*.9,z+distance*.36)
  }else{
   controls.target.set(25,0,63)
   const distance=Math.max(1430,865/camera.aspect)
@@ -503,7 +552,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
  // A grey building belongs to its block even when the ground behind it is another one.
  const mass=ray.intersectObjects(blockMeshes,false)[0]
- const zone=mass?areaStart.zones+mass.object.userData.block:point?zoneAt(point.x,point.z):-1
+ const zone=mass?zoneOfBlock(mass.object.userData.block):point?zoneAt(point.x,point.z):-1
  if(zone>=0){
   setArea(zoneRegion(zone))
   showZone(zone)
@@ -513,6 +562,7 @@ const zoneWalls=buildZoneWalls()
 const useButton=document.querySelector('#use')
 const legend=document.querySelector('#legend')
 let useMode=false
+const zoneOfBlock=b=>b<areaStart.jiufen.blocks?areaStart.huwei.zones+b:areaStart.jiufen.zones+b-areaStart.jiufen.blocks
 let useFilter=''
 const ruleText={
  '虎住一':'只能作住宅，不得作非住宅使用',
@@ -520,9 +570,17 @@ const ruleText={
  '虎住二':'住宅，另可設零售、餐飲、一般服務、事務所、診所與學前教育等，樓層與面積有限制',
  '虎住二(附)':'沿裕農路、裕義路兩側；完成附帶條件後可依虎住三使用，未完成依虎住二',
  '虎住三':'依臺南市施行細則容許使用，但不得作工業；基地最小面寬 20 公尺',
- '虎住三(附)':'已完成附帶條件，依虎住三使用，不受 20 公尺面寬限制'
+ '虎住三(附)':'已完成附帶條件，依虎住三使用，不受 20 公尺面寬限制',
+ '住四-1':'建築物高度不得超過 21 公尺',
+ '住六-1':'策略性發展街廓另有建蔽率 40%、容積率 350% 的規定',
+ '住八':'策略性發展街廓另有建蔽率 40%、容積率 560% 的規定'
 }
-const houseRules=code=>code.startsWith('虎住')?code.split('／').map(c=>'<p><b class="lotname">'+c+'</b> '+ruleText[c]+'</p>').join(''):''
+const houseRules=code=>/^(虎住|住[四六八])/.test(code)?code.split('／').map(c=>'<p><b class="lotname">'+c+'</b> '+ruleText[c]+'</p>').join(''):''
+const planLinks={
+ pingshi:[['分區圖',planPage(60)],['管制規定',planPage(72)]],
+ huwei:[['分區圖',planPage(10)],['管制規定',planPage(72)]],
+ jiufen:[['公展計畫圖','https://www.tainan.gov.tw/news_content.aspx?n=13373&s=7701038'],['建蔽與容積',jiufenPlan+140],['策略性發展街廓',jiufenPlan+87]]
+}
 function showZone(i){
  const [code,use,limits,size,points]=zones[i]
  const within=list=>list.map(([name,x,z])=>inside(x,z,points)?name:'').filter(Boolean)
@@ -535,7 +593,7 @@ function showZone(i){
  details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+houseRules(code)+
  '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(size||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
  lots.filter(([,x,z])=>inside(x,z,points)).map(([name,,,role,copy,link])=>'<p><b class="lotname">'+name+'</b><br>'+role+'。'+copy+' <a target="_blank" rel="noopener" href="'+link+'">來源</a></p>').join('')+
- '<small>分區為都市計畫用途，不代表現況。依 2026 年東區細部計畫公展計畫書，實際以核定圖及使用分區證明為準。邊界為示意。</small><p><a target="_blank" rel="noopener" href="'+planPage(zoneRegion(i)==='huwei'?10:60)+'">分區圖</a>　<a target="_blank" rel="noopener" href="'+planPage(72)+'">管制規定</a></p>'
+ '<small>分區為都市計畫用途，不代表現況。'+(zoneRegion(i)==='jiufen'?'地塊形狀依 2020 年安南區細部計畫公展計畫圖，規定依 2022 年 10 月核定計畫書':'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
@@ -565,7 +623,7 @@ function showUses(active,filter=''){
  if(active&&!stay){
   document.querySelector('header small').textContent='都市計畫用途 · 點地塊看建蔽與容積'
   const [x,z,least]=areas[area].use
-  const distance=Math.max(least,(area==='huwei'?1700:900)/camera.aspect)
+  const distance=Math.max(least,areas[area].wide/camera.aspect)
   controls.maxDistance=Math.max(controls.maxDistance,distance*1.3)
   controls.target.set(x,0,z)
   camera.position.set(x,distance*.86,z+distance*.5)
@@ -582,9 +640,10 @@ for(const [use,[name,color]] of Object.entries(uses)){
  row.onclick=()=>showUses(true,useMode&&useFilter===use?'':use)
  legend.append(row)
 }
-legend.insertAdjacentHTML('beforeend','<small>2026 年公展計畫書，非核定圖</small>')
+legend.insertAdjacentHTML('beforeend','<small></small>')
 legend.open=innerWidth>720
 function showLegend(){
+ legend.querySelector('small').textContent=area==='jiufen'?'2020 年公展計畫圖，規定依 2022 年核定計畫':'2026 年公展計畫書，非核定圖'
  for(const row of legend.querySelectorAll('button'))row.hidden=!zones.some((zone,i)=>zone[1]===row.dataset.use&&zoneRegion(i)===area)
 }
 showLegend()
@@ -644,7 +703,7 @@ resize()
 
 function openView(){
  const view=location.hash.slice(1)
- if(view==='huwei')openArea('huwei')
+ if(view==='huwei'||view==='jiufen')openArea(view)
  if(view==='use')showUses(true)
  else if(view==='facilities')showFacilities(true)
  else if(view==='corridor'){

@@ -38,8 +38,9 @@ const tenure={
  '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
  '嘉鑲｜平實段 32':['地上權',leased]
 }
-Object.assign(schedule,huweiSchedule)
-for(const name of Object.keys(huweiSchedule))tenure[name]=['所有權',owned]
+Object.assign(schedule,huweiSchedule,jiufenSchedule)
+for(const name of Object.keys({...huweiSchedule,...jiufenSchedule}))tenure[name]=['所有權',owned]
+tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
 // Homes, shops and source note. Distinct registered units come from prices.js.
@@ -64,7 +65,7 @@ const homes={
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
-Object.assign(homes,huweiHomes)
+Object.assign(homes,huweiHomes,jiufenHomes)
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
@@ -122,8 +123,11 @@ focusProject=i=>{
  const all=details.querySelector('.allsales')
  if(all)all.onclick=()=>showPrice(i,null,0)
 }
-// Residential blocks of Huweiliao: completed sales grouped by block
-const blockOf=i=>i>=areaStart.zones&&zones[i][1]==='res'?i-areaStart.zones:-1
+// Residential blocks of Huweiliao and Jiufenzi: completed sales grouped by block
+const blockOf=i=>{
+ const start=areaStart[zoneRegion(Math.max(i,0))]
+ return i>=areaStart.huwei.zones&&zones[i][1]==='res'?i-start.zones+start.blocks:-1
+}
 function blockStats(b,kind='透天'){
  const rows=(blockSales[b]||[]).filter(r=>!r[8]&&(kind==='透天')===(r[1]==='透天'))
  return rows.length?{rows,count:rows.length,total:middle(rows.map(r=>r[6])),unit:middle(rows.map(r=>r[3]))}:null
@@ -156,7 +160,7 @@ function pastSection(name){
 function showBlock(b){
  selected=-1
  const all=blockAll(b).reverse()
- details.innerHTML='<button aria-label="關閉">×</button><b>'+blockNames[b]+'街廓</b><p>'+zones[areaStart.zones+b][0]+'</p>'+
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+blockNames[b]+'街廓</b><p>'+zones[zoneOfBlock(b)][0]+'</p>'+
  (all.length?(blockSales[b]?blockSummary(b):'<p>2021 年起沒有成交，以下是更早的紀錄。</p>')+yearTable('透天',all.filter(r=>!r[8]&&r[1]==='透天').map(r=>[r[2],r[6]]))+yearTable('大樓與華廈',all.filter(r=>!r[8]&&r[1]!=='透天'&&r[3]).map(r=>[r[2],r[3]]),1)+
  '<p><b class="lotname">2012 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>2012 年起沒有成屋成交登錄。</p>')+
  '<small>內政部實價登錄成屋資料，登記至 '+salesThrough+'，每月自動更新 3 次。依門牌歸入街廓，* 不計入中位數。透天總價受地坪、屋齡、裝修影響，筆數少時中位數僅供參考。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
@@ -216,7 +220,7 @@ function paintSkins(color,roofs){
  }
 }
 function paintPrices(){
- paintBlocks(area==='huwei')
+ paintBlocks(area!=='pingshi')
  const cache=new Map()
  paintSkins((skin,i,j)=>{
   const name=projects[skin.index][0],tower=towerOf(name,skin.part),house=houses.has(name),key=name+tower+(house?'':j)
@@ -242,6 +246,11 @@ function splitTable(title,rows,key){
 function showHouses(i){
  const name=projects[i][0],s=priceStats(name)
  selected=-1
+ if(!s){
+  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
+  openDetails()
+  return
+ }
  const totals=s.rows.map(r=>r[5]),aside=setAside[name]||[],every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+
  '<p>每戶總價中位數 <b>'+wan(s.total)+' 萬元</b><br>'+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）<br>建物每坪中位數 '+s.median.toFixed(1)+' 萬元</p>'+
@@ -357,7 +366,7 @@ leaveSun=()=>{
 }
 function pickTower(ray){
  const hit=ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
- if(area==='huwei'){
+ if(area!=='pingshi'){
   const mass=ray.intersectObjects(blockMeshes,false)[0]
   if(!hit||mass&&mass.distance<hit.distance-15){
    const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
@@ -368,7 +377,7 @@ function pickTower(ray){
  }
  if(!hit)return
  const i=hit.object.userData.index,m=hit.object
- const part=projects[i][4].find(p=>p[1]===m.position.x&&p[2]===m.position.z&&p[5]===m.scale.y)
+ const part=m.userData.part
  showPrice(i,part,hit.face.normal.y>.5?0:Math.min(part[6],Math.floor(hit.point.y/part[5]*part[6])+1))
 }
 function enterTool(next){
@@ -395,7 +404,7 @@ function enterTool(next){
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
 function addPriceRow(name,place){
  const s=priceStats(name),house=houses.has(name),row=document.createElement('button')
- row.innerHTML='<span>'+name+(area==='huwei'?'':' '+tenureTag(name))+'</span><b>'+(house?wan(s.total):s.median.toFixed(1))+'</b><small>'+s.count+' 筆</small>'
+ row.innerHTML='<span>'+name+(area==='pingshi'?' '+tenureTag(name):'')+'</span><b>'+(house?wan(s.total):s.median.toFixed(1))+'</b><small>'+s.count+' 筆</small>'
  row.onclick=()=>{
   const i=projects.findIndex(p=>p[0]===name)
   if(!standing(i))setYear(2033)
@@ -410,9 +419,9 @@ function listPrices(){
  listProgress()
  for(const name of names.filter(n=>!houses.has(n)).sort((a,b)=>priceStats(b).median-priceStats(a).median))addPriceRow(name,flats)
  for(const name of names.filter(n=>houses.has(n)).sort((a,b)=>priceStats(b).total-priceStats(a).total))addPriceRow(name,rows)
- document.querySelector('#houses').hidden=area!=='huwei'
- document.querySelector('#flatNote').hidden=area==='huwei'
- document.querySelector('#blockNote').hidden=area!=='huwei'
+ document.querySelector('#houses').hidden=area==='pingshi'
+ document.querySelector('#flatNote').hidden=area!=='pingshi'
+ document.querySelector('#blockNote').hidden=area==='pingshi'
 }
 listPrices()
 const sunArea=areaChanged

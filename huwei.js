@@ -3,7 +3,8 @@
 // (mean error about 6 m, 23 m at worst). Buildings: outlines traced from National Land Surveying and Mapping Center map
 // tiles; four floors assumed unless a registered sale gives the floor count. Roads: OpenStreetMap contributors.
 // Project positions: Tainan City address coordinates, cadastral site areas and 2022 aerial photo.
-const areaStart={projects:projects.length,zones:zones.length}
+// First project, zone and residential block of each area
+const areaStart={pingshi:{projects:0,zones:0,blocks:0},huwei:{projects:projects.length,zones:zones.length,blocks:0}}
 uses.relig=['宗教專用區','#c8d08a','宗教設施']
 uses.oil=['加油站專用區','#e08bd0','加油站']
 projects.push(

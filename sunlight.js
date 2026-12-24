@@ -29,7 +29,7 @@ const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][M
 
 // Building heights on a 2 m grid, used to test whether a point can see the sun.
 const FIELD={x:-900,z:-900,size:900,step:2}
-const fields={pingshi:[-900,-900],huwei:[-160,370]}
+const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740]}
 let heights=null
 function buildHeights(){
  const c=document.createElement('canvas')
@@ -38,8 +38,8 @@ function buildHeights(){
  g.fillStyle='#000'
  g.fillRect(0,0,c.width,c.height)
  g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
- const shapes=[...district.buildings,...huwei.buildings]
- for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible)for(const [,x,z,w,d,h] of p[4])shapes.push([h,[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]])
+ const shapes=[...district.buildings,...greyBuildings]
+ for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible)for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
  shapes.sort((a,b)=>a[0]-b[0])
  for(const [h,points] of shapes){
   g.fillStyle='rgb('+Math.min(255,Math.round(h*2))+',0,0)'
@@ -111,7 +111,7 @@ const heatInput=sunPanel.querySelector('[type=checkbox]')
 const playButton=sunPanel.querySelector('#sunPlay')
 const sunText=sunPanel.querySelector('output')
 const plainSun={color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
-const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6}}
+const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6}}
 const HEAT={...heats.pingshi}
 const heatCanvas=document.createElement('canvas')
 heatCanvas.width=HEAT.w
@@ -142,19 +142,23 @@ const FACES=[[1,0],[-1,0],[0,1],[0,-1]]
 const skins=[]
 function buildSkins(){
  for(const [index,p] of projects.entries())for(const part of p[4]){
-  const [,x,z,w,d,h,levels]=part
+  const [,x,z,w,d,h,levels]=part,turn=turned(part),c=Math.cos(turn),s=Math.sin(turn)
+  const spot=(u,y,v)=>{
+   const [a,b]=partPoint(part,u,v)
+   return [a,y,b]
+  }
   const from=skins.length
   for(const [nx,nz] of FACES){
    const span=nx?d:w
-   addSkin(Math.max(2,Math.round(span/4)),levels,span,h,(u,v)=>[x+nx*w/2+(nx?0:nz*(u-.5)*w),v*h,z+nz*d/2+(nx?-nx*(u-.5)*d:0)],[nx,0,nz],
+   addSkin(Math.max(2,Math.round(span/4)),levels,span,h,(u,v)=>spot(nx*w/2+(nx?0:nz*(u-.5)*w),v*h,nz*d/2+(nx?-nx*(u-.5)*d:0)),[nx*c-nz*s,0,nx*s+nz*c],
     mesh=>{
-     mesh.position.set(x+nx*(w/2+.35),h/2,z+nz*(d/2+.35))
-     mesh.rotation.y=Math.atan2(nx,nz)
+     mesh.position.set(...spot(nx*(w/2+.35),h/2,nz*(d/2+.35)))
+     mesh.rotation.y=Math.atan2(nx,nz)-turn
     })
   }
-  addSkin(Math.round(w/4),Math.round(d/4),w,d,(u,v)=>[x+(u-.5)*w,h,z-(v-.5)*d],[0,1,0],mesh=>{
+  addSkin(Math.round(w/4),Math.round(d/4),w,d,(u,v)=>spot((u-.5)*w,h,-(v-.5)*d),[0,1,0],mesh=>{
    mesh.position.set(x,h+.15,z)
-   mesh.rotation.x=-Math.PI/2
+   mesh.rotation.set(-Math.PI/2,0,-turn)
   })
   for(const skin of skins.slice(from))Object.assign(skin,{index,part})
  }
@@ -277,7 +281,7 @@ leaveSun=()=>{
 }
 // Shared camera for the sunlight and price views
 function aimTool(){
- const [x,z,least]=areas[area].tool,distance=Math.max(least,(area==='huwei'?1700:900)/camera.aspect)
+ const [x,z,least]=areas[area].tool,distance=Math.max(least,areas[area].wide/camera.aspect)
  controls.maxDistance=Math.max(controls.maxDistance,distance*1.4)
  controls.target.set(x,0,z)
  camera.position.set(x-distance*.5,distance*.62,z+distance*.62)
@@ -296,7 +300,7 @@ function enterSun(){
  sunButton.setAttribute('aria-pressed','true')
  document.querySelector('header small').textContent='日照模擬 · 點樓面或地面看日照時數'
  if(!dateInput.value)dateInput.value=today()
- if(area==='huwei')aimTool()
+ if(area!=='pingshi')aimTool()
  else{
   controls.target.set(40,0,40)
   const distance=Math.max(1120,900/camera.aspect)
@@ -310,10 +314,10 @@ pickSun=ray=>{
  let point,normal=null,title,floors=''
  if(hit){
   point=hit.point
-  normal=hit.face.normal
+  normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
   const mesh=hit.object,project=projects[mesh.userData.index]
-  const part=project[4].find(p=>p[1]===mesh.position.x&&p[2]===mesh.position.z&&p[5]===mesh.scale.y)
-  const side=normal.y>.5?'屋頂':(normal.x>.5?'東':normal.x<-.5?'西':normal.z>.5?'南':'北')+'向立面'
+  const part=mesh.userData.part
+  const side=normal.y>.5?'屋頂':bearing((Math.atan2(normal.x,-normal.z)/RAD+360)%360)+'向立面'
   const floor=normal.y>.5?'':'　約 '+Math.min(part[6],Math.floor(point.y/part[5]*part[6])+1)+' 樓'
   title=project[0]+' '+part[0]+'<br>'+side+floor
   if(normal.y<.5&&part[6]>2)floors='<table><tr><th>同一位置</th><th>當天日照</th></tr>'+[...new Set([part[6],Math.ceil(part[6]*.75),Math.ceil(part[6]/2),Math.ceil(part[6]/4),1])].map(n=>'<tr><td>'+n+' 樓</td><td>'+sunHours(point.x,(n-.5)*part[5]/part[6],point.z,normal,dateInput.value||today()).hours.toFixed(1)+' 小時</td></tr>').join('')+'</table>'
