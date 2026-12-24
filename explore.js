@@ -113,7 +113,7 @@ function showPrice(i,part,floor){
   }).join('')+'</table>'+
   '<table><tr><th>最近成交</th><th>樓</th><th>坪</th><th>總價萬</th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+r[1]+'</td><td>'+r[4]+'</td><td>'+r[5].toLocaleString()+'</td></tr>').join('')+'</table>'
   const early=priceStats(name+'|預售')
-  if(early)html+='<p>以上為完工後的成屋交易。預售期 '+early.count+' 筆，中位數 '+early.median.toFixed(1)+' 萬元。</p>'
+  if(early)html+='<p>以上 '+s.count+' 筆為完工後成交。全案 176 戶（含店面）都有成交登錄，多數在完工前就簽約：'+early.count+' 筆，中位數 '+early.median.toFixed(1)+' 萬元（'+month(early.rows[0][2])+' 至 '+month(early.rows[early.count-1][2])+'）。</p>'
   if(/艾美|清景麟/.test(name))html+='<p>這是地上權住宅，沒有土地所有權，不能和一般產權直接比價。</p>'
  }
  details.innerHTML=html+'<small>內政部實價登錄，資料至 2026 年第 3 季檔案。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
