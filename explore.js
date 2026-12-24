@@ -144,12 +144,14 @@ function showPrice(i,part,floor){
     const rows=s.rows.filter(test)
     return line(label,{count:rows.length,median:middle(rows.map(r=>r[3]))})
    }
-   html+='<table><tr><th>簽約時間</th><th>筆數</th><th>萬元／坪</th></tr>'+part('完工前',r=>r[2]<202401)+part('完工後',r=>r[2]>=202401)+'</table><p>全案 176 戶（含店面）都有成交登錄，官方共 184 筆。另 16 筆為店面或特殊關係交易，未計入。多數成交在 2021 年，全案中位數低於近年行情。</p>'
+   html+='<table><tr><th>簽約時間</th><th>筆數</th><th>萬元／坪</th></tr>'+part('完工前',r=>r[2]<202401)+part('完工後',r=>r[2]>=202401)+'</table><p>全案 176 戶（含店面）都有成交登錄，共 188 筆：成屋登錄 184 筆，加上只出現在預售登錄的 4 筆。其中 16 筆為店面或特殊關係交易，列在清單但不計入中位數。多數成交在 2021 年，全案中位數低於近年行情。</p>'
   }
-  html+='<details><summary>全部 '+s.count+' 筆成交</summary><table><tr><th>年月</th><th>樓</th><th>坪</th><th>萬／坪</th><th>總價萬</th></tr>'+[...s.rows].reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+r[1]+'</td><td>'+r[4]+'</td><td>'+r[3].toFixed(1)+'</td><td>'+r[5].toLocaleString()+'</td></tr>').join('')+'</table></details>'
+  const aside=(setAside[name]||[]).filter(r=>!tower||r[0]===tower)
+  const every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
+  html+='<details><summary>全部 '+every.length+' 筆成交'+(aside.length?'（* '+aside.length+' 筆未計入中位數）':'')+'</summary><table><tr><th>年月</th><th>樓</th><th>坪</th><th>萬／坪</th><th>總價萬</th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+r[1]+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+r[5].toLocaleString()+'</td></tr>').join('')+'</table></details>'
   if(/艾美|清景麟/.test(name))html+='<p>地上權和所有權住宅不能直接比價。</p>'
  }
- details.innerHTML=html+'<small>內政部實價登錄，資料至 2026 年第 3 季檔案。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ details.innerHTML=html+'<small>內政部實價登錄，資料至 2026 年第 3 季檔案。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
 function openDetails(){
