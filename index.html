@@ -57,6 +57,8 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 #transit button[hidden],#legend button[hidden]{display:none}#houses{margin-top:12px}.tool{max-height:calc(100vh - 230px);overflow:auto;color-scheme:dark}#houses>b{font-size:15px}
 @media(max-width:720px){.tool{max-height:32vh}}article{color-scheme:dark}article .allsales{float:none}article .dense{font-size:13px}article .dense td:last-child,article .dense td:first-child{white-space:nowrap}article .dense small{margin:0;font-size:11px}
 #views{display:flex;gap:5px;margin-bottom:8px}.tool #views button{display:block;flex:1;margin:0;text-align:center;padding:5px}.tool #views button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}.tool .group{margin:10px 0 2px;font-size:13px;color:#ffe6a9}.tool .sell{flex-wrap:wrap}.tool .sell .meter{flex:1 0 100%;height:5px;margin:0}
+#transit #rank{color:#c9b8ff;text-decoration:none}#transit #rank[aria-pressed=true]{background:#c9b8ff;color:#1e1442}
+#rankBy{position:static;width:100%;margin:8px 0 4px;font-size:14px}#rankList button{flex-wrap:wrap}#rankList i.no{min-width:22px;font-style:normal;color:#b9d0de}#rankList .meter{flex:1 0 100%;height:5px;margin:0}#rankList .meter i{background:#c9b8ff}#rankList button:hover .no{color:inherit}article button.go{float:none;padding:6px 10px;margin:0 6px 6px 0}
 </style>
 <div id="labels"></div>
 <header><b>平實園區 · 建築模型</b><small>長寬與棟位估算｜點建築看尺寸</small></header>
@@ -64,7 +66,7 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 <div id="compass">▲ N</div>
 <div id="transit">
 <span id="areas" role="group" aria-label="區域"><button data-area="pingshi" aria-pressed="true">平實</button><button data-area="huwei" aria-pressed="false">虎尾寮</button><button data-area="jiufen" aria-pressed="false">九份子</button><button data-area="zhengzi" aria-pressed="false">鄭子寮</button></span>
-<button id="use" aria-pressed="false">土地用途</button><button id="sunlight" aria-pressed="false">日照模擬</button><button id="price" aria-pressed="false">實價登錄</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="blue" aria-pressed="true">藍線 · 高架</button>
+<button id="use" aria-pressed="false">土地用途</button><button id="sunlight" aria-pressed="false">日照模擬</button><button id="price" aria-pressed="false">實價登錄</button><button id="rank" aria-pressed="false">各區排行</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="blue" aria-pressed="true">藍線 · 高架</button>
 <button id="green" aria-pressed="true">綠線 · 規劃中</button>
 <label id="timeline">完工 <input id="year" type="range" min="2026" max="2033" value="2033" step="1" aria-label="顯示到哪一年的建物"><span id="yearText">全部建案</span></label>
 </div>
@@ -81,8 +83,12 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 <p class="scale"><span>1,500</span><i class="warm"></i><span>5,500</span></p></div>
 <small><span id="blockNote" hidden>點任一街廓可看 2012 年起逐筆成交，街廓顏色為 2021 年起的透天總價中位數。</span>大樓樓面顏色為該樓層成交中位數，灰色沒有登錄。<span id="flatNote">國城寳實分棟計算，其他為全案合計。</span><span id="through"></span></small></div>
 <div id="sellView" hidden><b>已登錄成交的戶數比例</b><p class="scale"><span>0%</span><i class="warm"></i><span>100%</span></p><div id="sellList"></div><small>總戶數含店面，來源見各案說明。已登錄是實價登錄出現過的戶數，已扣解約與同戶重複。登錄約晚 1 個月，地主保留戶也不會登錄，所以不等於實際銷售率。國城寳實不含公宅。</small></div>
+</section><section id="rankPanel" class="tool" aria-label="全台南各區排行榜" hidden>
+<b>全台南各區排行榜</b>
+<select id="rankBy" aria-label="排行依據"></select>
+<div id="rankList"></div><small id="rankNote"></small>
 </section>
 <select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
 <nav><button id="reset">全景</button><button id="plan">正北俯視</button><button id="names">隱藏案名</button><a href="map.html">街道定位</a></nav>
 <footer>拖曳旋轉 · 右鍵平移 · 滾動縮放　<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>　建物輪廓：內政部國土測繪中心，虎尾寮、九份子多假設 4 層；鄭子寮依市府計畫圖地形圖</footer>
-<script src="three.min.js?v=20261224c"></script><script src="orbit.js?v=20261224c"></script><script src="streets.js?v=20261224c"></script><script src="projects.js?v=20261224c"></script><script src="metro.js?v=20261224c"></script><script src="zoning.js?v=20261225a"></script><script src="huwei.js?v=20261225a"></script><script src="jiufen.js?v=20261225a"></script><script src="zhengzi.js?v=20261225b"></script><script src="land.js?v=20261224c"></script><script src="facilities.js?v=20261224c"></script><script src="scene.js?v=20261225e"></script><script src="sunlight.js?v=20261225c"></script><script src="prices.js?v=20261210-14680"></script><script src="history.js?v=20261225c"></script><script src="explore.js?v=20261225b"></script></html>
+<script src="three.min.js?v=20261224c"></script><script src="orbit.js?v=20261224c"></script><script src="streets.js?v=20261224c"></script><script src="projects.js?v=20261224c"></script><script src="metro.js?v=20261224c"></script><script src="zoning.js?v=20261225a"></script><script src="huwei.js?v=20261225a"></script><script src="jiufen.js?v=20261225a"></script><script src="zhengzi.js?v=20261225b"></script><script src="land.js?v=20261224c"></script><script src="facilities.js?v=20261224c"></script><script src="scene.js?v=20261225e"></script><script src="sunlight.js?v=20261225c"></script><script src="prices.js?v=20261210-14680"></script><script src="history.js?v=20261225c"></script><script src="explore.js?v=20261225b"></script><script src="rank.js?v=20261210"></script><script src="ranking.js?v=20261225a"></script></html>
