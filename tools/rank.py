@@ -7,9 +7,8 @@ import collections, csv, datetime, io, json, os, re, statistics, subprocess, sys
 import update_prices as base
 
 STORE = os.path.join(base.ROOT, 'data', 'rank.csv')
-FIELDS = ['來源', '檔別', '區', '日期', '型態', '每坪萬元', '總價萬元', '案名', '戶別', '狀態', '編號']
+FIELDS = ['來源', '檔別', '區', '日期', '型態', '每坪萬元', '坪數', '總價萬元', '案名', '戶別', '狀態', '編號']
 SINCE = '1120101'
-ENOUGH = 10
 KINDS = {'住宅大樓': '大樓', '華廈': '大樓', '透天厝': '透天', '公寓': '公寓', '套房': '大樓'}
 # The ministry's files lose rare characters
 WHOLE = {'國城?實': '國城寳實', '南科?揚': '南科悅揚', '良勳森?': '良勳森悅', '?讀耶魯': '悅讀耶魯', '悦讀耶魯': '悅讀耶魯', '潤隆鉑?': '潤隆鉑悅', '春福天?': '春福天駅',
@@ -32,7 +31,8 @@ def parse(text, kind, source):
         state = '解約' if (r.get('解約情形') or '').strip() else '特殊' if re.search('親友|親屬|員工|特殊關係|共有人', r['備註'] or '') else ''
         name = (r.get('建案名稱') or '').strip()
         yield dict(zip(FIELDS, [source, kind, r['鄉鎮市區'], date, KINDS.get(r['建物型態'].split('(')[0], '其他'),
-                                '%.1f' % (float(r['單價元平方公尺'] or 0) * 3.305785 / 1e4), str(round(int(r['總價元'] or 0) / 1e4)),
+                                '%.1f' % (float(r['單價元平方公尺'] or 0) * 3.305785 / 1e4),
+                                '%.1f' % ((float(r['建物移轉總面積平方公尺'] or 0) - float(r['車位移轉總面積平方公尺'] or 0)) / 3.305785), str(round(int(r['總價元'] or 0) / 1e4)),
                                 WHOLE.get(name, name.replace('?', '□')), ((r.get('棟及號') or '') + ' ' + (r['移轉層次'] or '')).strip() if kind == 'b' else '', state, r['編號']]))
 
 
@@ -88,14 +88,14 @@ def table(rows, through):
     void = {contract(r) for r in last if r['檔別'] == 'b' and r['狀態'] == '解約'}
     live = [r for r in last if r['狀態'] != '解約' and not (r['檔別'] == 'b' and contract(r) in void) and r['日期'] <= back(through, 0)[:5] + '31']
     middle = lambda v: round(statistics.median(v), 1) if v else 0
-    price = lambda part: [float(r['每坪萬元']) for r in part if r['型態'] == '大樓' and r['狀態'] == '' and float(r['每坪萬元']) > 0]
+    good = lambda part, kind: [r for r in part if r['型態'] == kind and r['狀態'] == '' and float(r['每坪萬元']) > 0 and int(r['總價萬元']) > 0]
+    # Medians: price per ping, total, floor area; then the number of sales behind them
+    line = lambda part: [middle([float(r['每坪萬元']) for r in part]), round(middle([int(r['總價萬元']) for r in part])), middle([float(r['坪數']) for r in part]), len(part)]
     out = {}
     for d in sorted({r['區'] for r in live}):
         pre = [r for r in live if r['區'] == d and r['檔別'] == 'b']
         done = [r for r in live if r['區'] == d and r['檔別'] == 'a' and r['日期'] > year and r['狀態'] == '']
         recent = [r for r in pre if r['日期'] > year]
-        houses = [int(r['總價萬元']) for r in done if r['型態'] == '透天' and int(r['總價萬元']) > 0]
-        flats = price(done)
         years = collections.Counter(int(r['日期'][:3]) + 1911 for r in pre)
         groups = collections.defaultdict(list)
         for r in pre:
@@ -103,11 +103,12 @@ def table(rows, through):
         top = []
         for name, part in sorted(groups.items(), key=lambda t: (-len(t[1]), t[0])):
             newest = max(r['日期'] for r in part)
-            p = price(part)
-            top.append([name, len(part), sum(r['日期'] > year for r in part), middle(p) if p else -1 if sum(r['型態'] == '透天' for r in part) * 2 > len(part) else 0, int(newest[:3]) * 100 + 191100 + int(newest[3:5])])
+            house = sum(r['型態'] == '透天' for r in part) * 2 > len(part)
+            p = line(good(part, '透天' if house else '大樓'))
+            top.append([name, len(part), sum(r['日期'] > year for r in part), p[0], p[1], int(house), int(newest[:3]) * 100 + 191100 + int(newest[3:5])])
         shown = sorted({t[0] for t in top[:12]} | {t[0] for t in sorted(top, key=lambda t: -t[2])[:8] if t[2]})
-        out[d] = {'pre': len(pre), 'preYear': len(recent), 'projects': len(groups), 'prePrice': middle(price(recent)), 'prePriceN': len(price(recent)),
-                  'done': len(done), 'flat': middle(flats), 'flatN': len(flats), 'house': round(middle(houses)), 'houseN': len(houses),
+        out[d] = {'pre': len(pre), 'preYear': len(recent), 'projects': len(groups), 'done': len(done),
+                  'new': line(good(recent, '大樓')), 'flat': line(good(done, '大樓')), 'house': line(good(done, '透天')),
                   'years': [[y, years[y]] for y in sorted(years)], 'top': [t for t in top if t[0] in shown]}
     return out
 
@@ -133,7 +134,8 @@ def main():
         writer.writerows(rows)
     with open(os.path.join(base.ROOT, 'rank.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('// Written by tools/rank.py. Do not edit by hand.\n'
-                '// top: project, presales since 2023, in the last year, median price per ping (-1 for houses), month of the newest contract\n'
+                '// top: project, presales since 2023, in the last year, median price per ping and total, 1 for houses, month of the newest contract\n'
+                '// new, flat, house: median price per ping, total, floor area (ping), number of sales, all in the last year\n'
                 "const rankThrough='%s'\nconst ranking={\n" % through.strftime('%Y/%m/%d')
                 + ',\n'.join(" '%s':%s" % (d, json.dumps(v, ensure_ascii=False, separators=(',', ':'))) for d, v in data.items()) + '\n}\n')
     index = os.path.join(base.ROOT, 'index.html')
