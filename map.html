@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>平實園區｜互動 3D 建案地圖</title>
+<link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}*{box-sizing:border-box}body{margin:0;background:#0c1722;color:#edf4fa}#map{position:fixed;inset:0}.glass{background:rgba(12,24,37,.91);border:1px solid rgba(196,220,240,.17);box-shadow:0 16px 50px #06111d66;backdrop-filter:blur(16px)}.top{position:fixed;z-index:2;left:20px;top:18px;width:min(360px,calc(100vw - 40px));padding:19px 20px 16px;border-radius:18px}.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#86c4df;font-weight:700}.top h1{font-size:25px;line-height:1.22;margin:8px 0 6px;letter-spacing:.01em}.sub{font-size:13px;color:#b5c5d1}.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tag{font-size:12px;border:1px solid #ffffff20;border-radius:99px;padding:6px 9px;color:#dce7ee}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.side{position:fixed;z-index:2;right:20px;top:18px;width:330px;max-height:calc(100vh - 36px);overflow:auto;border-radius:18px;padding:15px}.side h2{font-size:14px;margin:2px 4px 10px;color:#d9e8f1}.project{display:block;width:100%;text-align:left;color:inherit;font:inherit;background:#ffffff08;border:1px solid #ffffff12;border-radius:12px;padding:12px;margin:7px 0;cursor:pointer;transition:.18s}.project:hover,.project:focus-visible{background:#ffffff12;border-color:#8bcce4;outline:none;transform:translateY(-1px)}.row{display:flex;align-items:center;gap:9px}.badge{font-size:11px;font-weight:800;border-radius:6px;padding:3px 6px;background:#214359;color:#bce8f7;min-width:31px;text-align:center}.name{font-weight:700;font-size:13px}.meta{font-size:12px;color:#b5c4cf;margin:6px 0 0 40px;line-height:1.45}.status{color:#91d9bb}.note{font-size:11px;line-height:1.5;color:#99abb8;border-top:1px solid #ffffff16;padding:12px 4px 2px;margin-top:10px}.controls{position:fixed;z-index:2;bottom:18px;left:20px;padding:10px 13px;border-radius:12px;color:#c9d7e1;font-size:12px}.maplibregl-ctrl-group{background:#142637!important;border:1px solid #ffffff24!important}.maplibregl-ctrl button span{filter:invert(1)}.maplibregl-popup-content{background:#102333;color:#eef6fb;border:1px solid #ffffff24;border-radius:12px;padding:13px 15px;box-shadow:0 12px 40px #0008}.maplibregl-popup-tip{border-top-color:#102333!important}.pop-title{font-size:14px;font-weight:700;margin-bottom:5px}.pop-copy{font-size:12px;color:#c5d4de;line-height:1.5}.maplibregl-ctrl-attrib{background:#102333cc!important;color:#dce6ec!important}.maplibregl-ctrl-attrib a{color:#a8d9ed!important}@media(max-width:760px){.top{left:12px;top:12px;padding:14px 15px;width:calc(100vw - 24px)}.top h1{font-size:21px}.side{left:12px;right:12px;top:auto;bottom:56px;width:auto;max-height:30vh;padding:10px}.side h2{display:none}.project{display:inline-block;vertical-align:top;width:calc(50% - 7px);margin:3px}.meta{margin-left:0}.note{display:none}.controls{left:12px;bottom:12px}}
+</style>
+</head>
+<body><script src="metro.js"></script><div id="map"></div>
+
+<style>
+.top{width:auto;padding:14px}.top h1{font-size:20px;margin:0 0 8px}
+.side{width:275px}.project{font-size:15px;margin:5px 0;padding:9px}
+small{display:block;font-size:13px;color:#c3d6df;line-height:1.6}
+.pin{border:2px solid white;padding:4px 7px;background:#113a53;color:white;border-radius:7px;box-shadow:0 2px 6px #1236;cursor:pointer;font-weight:700}
+a{color:#90e3ff}.maplibregl-popup-close-button{color:white}
+@media(max-width:760px){.side{width:auto;bottom:26px;max-height:20vh}.project{width:100%}.top{right:auto}.pin{font-size:12px}}
+</style>
+<header class="top glass"><h1><a href="./">回到建築模型</a></h1>
+<button class="pin" id="reset">全區</button>
+<button class="pin" id="north">正北俯視</button>
+<button class="pin" id="tilt">立體視角</button></header>
+<aside class="side glass"><small>藍色為住都中心座標，橘色為街廓示意，紫色為路口參考。點選案名查看來源。</small></aside>
+<script>
+const housing='https://sh.hurc.org.tw/D/D-300-00'
+const records=[
+ ['平實安居 A',120.237914,22.993898,12,'138 戶 · 平實八街北側，後甲三街西側',housing+1],
+ ['平實安居 B',120.236586,22.991955,13,'552 戶 · 瑞祥街北、後甲一路東。B、C 規劃 12 至 13 層',housing+2],
+ ['平實安居 C',120.235255,22.991286,13,'348 戶 · 瑞祥街南、後甲一路西。B、C 規劃 12 至 13 層',housing+3],
+ ['平實安居 D',120.236787,22.991271,13,'325 戶 · 瑞祥街南、後甲一路東。規劃 12 至 13 層',housing+4],
+ ['平實轉運站',120.23523,22.99756,13,'小東路與中華東路東南側，平實一街以北。原規劃 13 層','https://www.tainan.gov.tw/News_Content.aspx?n=13370&s=8835466'],
+ ['浩瀚無極',120.23482,22.99214,28,'中華東路東側，平實路與瑞祥街之間。地上 28 層','https://www.hiyes-group.com.tw/practice_detail.aspx?key_id=4165'],
+ ['國城寳實',120.2376,22.99726,24,'後甲二路、後甲三街與平實二街一帶。20 至 24 層。二代 F、G 棟位置待核對','https://www.hbhousing.com.tw/community/Lc00150719f401a'],
+ ['國泰平實路案',120.2370825,22.9927045,0,'平實路與後甲二路路口參考，基地範圍待核對','https://news.nextapple.com/property/20261028/828A9C3F01B98965C68C81D0098EDD54'],
+ ['平實薈・厚森',120.23819,22.99461,0,'平實六路與後甲三街路口參考。厚森基地為平實段 18 地號','https://umai.com.tw/projects/3174']
+]
+const overview={center:[120.2362,22.99445],zoom:15.6,pitch:43,bearing:0}
+const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',...overview})
+map.addControl(new maplibregl.NavigationControl(),'bottom-left')
+const popup=new maplibregl.Popup({offset:18})
+function resetView(){
+ popup.remove()
+ const mobile=innerWidth<761
+ map.fitBounds([[120.2338,22.99083],[120.2388,22.99865]],{
+ padding:{top:115,bottom:mobile?innerHeight*.22+40:50,left:65,right:mobile?65:330},
+ pitch:38,bearing:0,duration:0,retainPadding:false})
+}
+document.querySelector('#reset').onclick=resetView
+document.querySelector('#north').onclick=()=>map.easeTo({pitch:0,bearing:0})
+document.querySelector('#tilt').onclick=()=>map.easeTo({pitch:55,bearing:-22})
+
+
+const pins=[]
+records.forEach(([name,x,y,floors,description,url],i)=>{
+ const housingPoint=url.startsWith(housing)
+ const type=housingPoint?'住都中心座標':floors?'街廓示意':'路口參考'
+ const color=housingPoint?'#12628b':floors?'#ac5117':'#684999'
+ const center=[x,y]
+
+
+ function select(){
+  map.flyTo({center,zoom:17,pitch:43,duration:800})
+  popup.setLngLat(center).setHTML('<strong>'+name+'</strong><p>'+description+'</p>'+type+' · <a target="_blank" rel="noopener" href="'+url+'">資料來源</a><small>'+y+'° N · '+x+'° E</small>').addTo(map)
+ }
+ const card=document.createElement('button')
+ card.className='project'
+ card.innerHTML=name+'<small>'+type+' · '+(housingPoint?description.split(' · ')[0]:description.split('。')[0])+'</small>'
+ card.onclick=select
+ document.querySelector('.side').append(card)
+ const pin=document.createElement('button')
+ pin.className='pin'
+ pin.style.background=color
+ pin.textContent=housingPoint?name.slice(-1):name
+ pins.push({pin})
+ pin.title=name+' · '+type
+ pin.onclick=e=>{e.stopPropagation();select()}
+ new maplibregl.Marker({element:pin,anchor:'bottom'}).setLngLat(center).addTo(map)
+
+})
+const phase=document.createElement('a')
+phase.href='https://gempark.com.tw/'
+phase.textContent='寳實二代 · 平實段 2、3、3-1 地號'
+phase.target='_blank'
+document.querySelector('.side').append(phase)
+function resizeLabels(){
+ pins.forEach(({pin},i)=>{
+  if(i>=4) pin.textContent=map.getZoom()<15.8?['轉運站','無極','寳實','國泰','厚森'][i-4]:records[i][0]
+ })
+}
+map.on('load',()=>{
+ const toCoordinates=([x,z])=>[120.2364+x/102500,22.995-z/110750]
+ for(const line of transitLines){
+  const color=line.id==='blue'?'#0772d0':'#018457'
+  map.addLayer({id:line.id,type:'line',source:{type:'geojson',data:{
+   type:'Feature',properties:{},geometry:{type:'LineString',coordinates:line.path.map(toCoordinates)}
+  }},paint:{'line-color':color,'line-width':5,'line-opacity':.85,...(line.id==='green'?{'line-dasharray':[2,1]}:{})}})
+  for(const [title,x,z,copy,url] of line.stops){
+   const pin=document.createElement('button')
+   pin.className='pin'
+   pin.style.background=color
+   pin.textContent=title
+   pin.onclick=e=>{
+    e.stopPropagation()
+    popup.setLngLat(toCoordinates([x,z])).setHTML('<strong>'+title+'</strong><p>'+copy+' 站體位置示意。</p><a href="'+url+'" target="_blank" rel="noopener">市府規劃資料</a>').addTo(map)
+   }
+   new maplibregl.Marker({element:pin,anchor:'top'}).setLngLat(toCoordinates([x,z])).addTo(map)
+  }
+ }
+})
+map.on('zoom',resizeLabels)
+resetView()
+resizeLabels()
+</script></body></html>

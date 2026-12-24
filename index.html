@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平實園區｜建築模型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0c1c31;color:#edf7ff;font:16px system-ui,sans-serif}canvas{display:block}header,nav,article,footer,#labels{position:fixed}header,article,nav{background:#07192bec;border:1px solid #62809970;border-radius:15px;box-shadow:0 8px 30px #03122566}header{left:16px;top:16px;padding:13px 18px}b{font-size:20px}small{font-size:13px;color:#b9d0de;display:block;margin-top:5px}button,select,a{color:inherit;font:inherit;cursor:pointer}button,select,nav a{border:0;border-radius:9px;background:#19334c;padding:9px 12px;text-decoration:none}button:hover,button:focus,nav a:hover{background:#67e3ca;color:#062033}nav{bottom:30px;left:50%;transform:translateX(-50%);display:flex;white-space:nowrap;padding:6px;gap:5px}select{position:fixed;top:16px;right:16px;border:1px solid #6b879c}footer{bottom:4px;left:10px;font-size:12px;text-shadow:0 1px 3px black}#labels{inset:0;pointer-events:none}.label{position:absolute;padding:3px 6px;border-radius:5px;border-bottom:2px solid #73dcca;background:#071725df;font-size:14px;white-space:nowrap;pointer-events:auto;transform:translate(-50%,-100%)}article{right:16px;top:70px;width:330px;padding:16px;max-height:65vh;overflow:auto}article button{float:right;padding:1px 8px}article a{color:#81ebd6}table{width:100%;font-size:14px;text-align:left;border-collapse:collapse;margin:12px 0}td,th{border-bottom:1px solid #38516b;padding:6px 2px}p{line-height:1.55;font-size:14px}#compass{position:fixed;right:26px;bottom:97px;color:#9cf6e9;font-weight:bold;text-shadow:0 1px 5px black;pointer-events:none}
+@media(max-width:720px){header{left:6px;top:6px;padding:8px}b{font-size:16px}small{font-size:12px}select{right:6px;top:6px;width:112px;font-size:14px}.label{font-size:12px}nav button,nav a{font-size:13px;padding:8px 6px}article{top:auto;bottom:87px;right:6px;width:min(330px,96vw);max-height:36vh}footer{font-size:10px}}
+
+#transit{position:fixed;left:16px;top:98px;display:flex;gap:6px}
+#transit button{font-size:14px;background:#07192bf5;border:1px solid currentColor}
+#blue{color:#79cdff}#green{color:#75efb1}
+#transit button[aria-pressed=false]{color:#bac8d1;text-decoration:line-through}
+.station{border:1px solid currentColor;font-weight:bold;background:#061425}
+@media(max-width:720px){#transit{top:66px;left:6px}#transit button{font-size:12px;padding:5px}}
+.label::after{content:"";position:absolute;top:100%;left:50%;height:var(--stem,0);width:1px;background:#b1dbdf99;pointer-events:none}.lot{color:#ffe6a9;border-color:#f5c469}#land[aria-pressed=false]{text-decoration:none}#land[aria-pressed=true]{color:#ffda86}
+#amenities[aria-pressed]{color:#96f7dd;text-decoration:none}
+#amenities[aria-pressed=true]{background:#95f7d5;color:#102934}
+.label.facility{background:#083f3f;color:#d5fff1;border-color:#6bf6c8}
+.label.planning{background:#674829;color:#fff1cc;border-color:#ffd680}
+#facilityList{position:fixed;top:151px;left:16px;right:auto;width:208px}
+#facilityList[hidden]{display:none}
+@media(max-width:720px){#transit{gap:3px}#transit button{padding:6px 4px}#facilityList{left:6px;top:101px;width:155px}}
+#transit #use,#transit #amenities,#transit #land{text-decoration:none}
+#transit #use{color:#ffd76b}#transit #amenities{color:#96f7dd}#transit #land{color:#ffda86}
+#transit #use[aria-pressed=true]{background:#ffd76b;color:#2b2207}#transit #amenities[aria-pressed=true]{background:#95f7d5;color:#102934}#transit #land[aria-pressed=true]{background:#f5c469;color:#2b2207}
+#legend{position:fixed;left:16px;bottom:34px;width:176px;padding:8px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
+#legend summary{cursor:pointer;padding:3px 6px;font-weight:bold}
+#legend button{display:block;width:100%;padding:4px 6px;margin-top:2px;background:none;text-align:left;font-size:14px}
+#legend button:hover,#legend button:focus-visible{background:#19334c;color:inherit}
+#legend button[aria-pressed=true]{background:#2a4c6c}
+#legend small{padding:0 6px;font-size:11px;line-height:1.45}
+.swatch{display:inline-block;width:13px;height:13px;margin-right:8px;border-radius:3px;vertical-align:-1px}
+.label.zone{border-bottom-width:3px;border-color:var(--use)}
+@media(max-width:720px){#transit{flex-wrap:wrap;max-width:calc(100vw - 12px)}#facilityList{top:136px}#legend{left:6px;bottom:84px;width:142px;padding:5px;font-size:12px}#legend button{font-size:12px;padding:3px 5px}}
+</style>
+<div id="labels"></div>
+<header><b>平實園區 · 建築模型</b><small>長寬與棟位估算｜點建築看尺寸</small></header>
+<select aria-label="建案與車站"><option value="">建案與車站</option></select>
+<div id="compass">▲ N</div>
+<div id="transit">
+<button id="use" aria-pressed="false">土地用途</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="blue" aria-pressed="true">藍線 · 高架</button>
+<button id="green" aria-pressed="true">綠線 · 規劃中</button>
+</div><select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
+<nav><button id="reset">全景</button><button id="plan">正北俯視</button><button id="names">隱藏案名</button><a href="map.html">街道定位</a></nav>
+<footer>拖曳旋轉 · 右鍵平移 · 滾動縮放　<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
+<script src="three.min.js"></script><script src="orbit.js"></script><script src="streets.js"></script><script src="projects.js"></script><script src="metro.js"></script><script src="zoning.js"></script><script src="land.js"></script><script src="facilities.js"></script><script src="scene.js"></script></html>
