@@ -70,8 +70,8 @@ function zoneLimits(limits){
  if(limits==='park')return '5 公頃以下部分 15%／45%，超過部分 12%／35%'
  return limits?limits[0]+'%／'+limits[1]+'%':'待查'
 }
-function drawZones(){
- for(const [,use,,,points] of zones){
+function drawZones(list=zones.slice(0,areaStart.east.zones)){
+ for(const [,use,,,points] of list){
   path(points)
   ctx.closePath()
   ctx.globalAlpha=.6

@@ -29,7 +29,7 @@ const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][M
 
 // Building heights on a 2 m grid, used to test whether a point can see the sun.
 const FIELD={x:-900,z:-900,size:900,step:2}
-const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220],anping:[-7640,-20],barclay:[-2400,2230]}
+const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220],anping:[-7640,-20],east:[-2640,-780,1200,4]}
 let heights=null
 function buildHeights(){
  const c=document.createElement('canvas')
@@ -38,8 +38,8 @@ function buildHeights(){
  g.fillStyle='#000'
  g.fillRect(0,0,c.width,c.height)
  g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
- const shapes=[...district.buildings,...greyBuildings]
- for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible)for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
+ const shapes=area==='east'?eastShapes():[...district.buildings,...greyBuildings]
+ for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible&&(i<areaStart.barclay.projects||area==='east'))for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
  shapes.sort((a,b)=>a[0]-b[0])
  for(const [h,points] of shapes){
   g.fillStyle='rgb('+Math.min(255,Math.round(h*2))+',0,0)'
@@ -81,7 +81,8 @@ function clear(origin,sun){
  if(!blockers){
   blockers=[]
   scene.updateMatrixWorld(true)
-  scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow&&o.visible)blockers.push(o)})
+  scene.traverseVisible(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow&&!o.userData.joined)blockers.push(o)})
+  if(area==='east')blockers.push(...targets().filter(m=>!m.parent))
  }
  caster.set(origin,new THREE.Vector3(sun.x,sun.y,sun.z).normalize())
  return !caster.intersectObjects(blockers,false).length
@@ -111,7 +112,7 @@ const heatInput=sunPanel.querySelector('[type=checkbox]')
 const playButton=sunPanel.querySelector('#sunPlay')
 const sunText=sunPanel.querySelector('output')
 const plainSun={color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
-const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6},barclay:{x:-2125,z:2325,w:206,h:264,step:6}}
+const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6},east:{x:-2600,z:-740,w:328,h:392,step:12}}
 const HEAT={...heats.pingshi}
 const heatCanvas=document.createElement('canvas')
 heatCanvas.width=HEAT.w
@@ -139,75 +140,113 @@ function heatColor(v){
 }
 // One sample per floor and about every 4 m along each facade, plus the roof.
 const FACES=[[1,0],[-1,0],[0,1],[0,-1]]
-const skins=[]
-function buildSkins(){
- for(const [index,p] of projects.entries())for(const part of p[4]){
-  const [,x,z,w,d,h,levels]=part,turn=turned(part),c=Math.cos(turn),s=Math.sin(turn)
-  const spot=(u,y,v)=>{
-   const [a,b]=partPoint(part,u,v)
-   return [a,y,b]
+// All faces of one area share a texture, so colouring many buildings stays quick. Clear cells are not drawn.
+const skinSets={}
+function skinSet(name){
+ if(skinSets[name])return skinSets[name]
+ const skins=[],size=name==='east'?8:4,holder=new THREE.Object3D()
+ projects.forEach((p,index)=>{
+  if(projectArea(index)!==name)return
+  for(const part of p[4]){
+   const [,x,z,w,d,h,levels]=part,turn=turned(part),c=Math.cos(turn),s=Math.sin(turn)
+   const spot=(u,y,v)=>{
+    const [a,b]=partPoint(part,u,v)
+    return [a,y,b]
+   }
+   const add=(cols,rows,width,height,point,normal,at,rotation)=>{
+    holder.position.set(...at)
+    holder.rotation.set(...rotation)
+    holder.updateMatrixWorld()
+    const corners=[[-1,1],[-1,-1],[1,-1],[1,1]].map(([a,b])=>new THREE.Vector3(a*width/2,b*height/2,0).applyMatrix4(holder.matrixWorld))
+    skins.push({index,part,cols,rows,point,normal,corners})
+   }
+   for(const [nx,nz] of FACES){
+    const span=nx?d:w
+    add(Math.max(2,Math.round(span/size)),levels,span,h,(u,v)=>spot(nx*w/2+(nx?0:nz*(u-.5)*w),v*h,nz*d/2+(nx?-nx*(u-.5)*d:0)),[nx*c-nz*s,0,nx*s+nz*c],spot(nx*(w/2+.35),h/2,nz*(d/2+.35)),[0,Math.atan2(nx,nz)-turn,0])
+   }
+   add(Math.max(1,Math.round(w/size)),Math.max(1,Math.round(d/size)),w,d,(u,v)=>spot((u-.5)*w,h,-(v-.5)*d),[0,1,0],[x,h+.15,z],[-Math.PI/2,0,-turn])
   }
-  const from=skins.length
-  for(const [nx,nz] of FACES){
-   const span=nx?d:w
-   addSkin(Math.max(2,Math.round(span/4)),levels,span,h,(u,v)=>spot(nx*w/2+(nx?0:nz*(u-.5)*w),v*h,nz*d/2+(nx?-nx*(u-.5)*d:0)),[nx*c-nz*s,0,nx*s+nz*c],
-    mesh=>{
-     mesh.position.set(...spot(nx*(w/2+.35),h/2,nz*(d/2+.35)))
-     mesh.rotation.y=Math.atan2(nx,nz)-turn
-    })
+ })
+ // Faces placed in rows of the shared picture
+ const wide=1024
+ let x=0,y=0,tall=0
+ for(const skin of [...skins].sort((a,b)=>b.rows-a.rows)){
+  if(x+skin.cols>wide){
+   x=0
+   y+=tall
+   tall=0
   }
-  addSkin(Math.round(w/4),Math.round(d/4),w,d,(u,v)=>spot((u-.5)*w,h,-(v-.5)*d),[0,1,0],mesh=>{
-   mesh.position.set(x,h+.15,z)
-   mesh.rotation.set(-Math.PI/2,0,-turn)
-  })
-  for(const skin of skins.slice(from))Object.assign(skin,{index,part})
+  skin.x=x
+  skin.y=y
+  x+=skin.cols
+  tall=Math.max(tall,skin.rows)
  }
-}
-function addSkin(cols,rows,width,height,point,normal,place){
  const canvas=document.createElement('canvas')
- canvas.width=cols
- canvas.height=rows
+ canvas.width=wide
+ canvas.height=y+tall
  const map=new THREE.CanvasTexture(canvas)
  map.colorSpace=THREE.SRGBColorSpace
- map.magFilter=THREE.NearestFilter
- map.minFilter=THREE.LinearFilter
+ map.magFilter=map.minFilter=THREE.NearestFilter
  map.generateMipmaps=false
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map}))
- place(mesh)
+ const position=[],uv=[],index=[]
+ for(const {corners,x,y,cols,rows} of skins){
+  const n=position.length/3,left=x/wide,right=(x+cols)/wide,top=1-y/canvas.height,low=1-(y+rows)/canvas.height
+  for(const v of corners)position.push(v.x,v.y,v.z)
+  uv.push(left,top,left,low,right,low,right,top)
+  index.push(n,n+1,n+2,n,n+2,n+3)
+ }
+ const geometry=new THREE.BufferGeometry()
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(position,3))
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+ geometry.setIndex(index)
+ const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map,alphaTest:.5}))
  mesh.visible=false
  scene.add(mesh)
- skins.push({canvas,map,mesh,cols,rows,point,normal})
+ return skinSets[name]={skins,canvas,map,mesh}
+}
+function showSkins(on){
+ for(const name in skinSets)skinSets[name].mesh.visible=on&&shows(name)
+}
+function fillSkins(keep,color){
+ for(const name of Object.keys(areas).filter(shows)){
+  const {skins,canvas,map}=skinSet(name),g=canvas.getContext('2d'),image=g.createImageData(canvas.width,canvas.height)
+  for(const skin of skins){
+   if(!keep(skin))continue
+   for(let j=0;j<skin.rows;j++)for(let i=0;i<skin.cols;i++){
+    const k=((skin.y+skin.rows-1-j)*canvas.width+skin.x+i)*4,c=color(skin,i,j)
+    image.data[k]=c[0]
+    image.data[k+1]=c[1]
+    image.data[k+2]=c[2]
+    image.data[k+3]=255
+   }
+  }
+  g.putImageData(image,0,0)
+  map.needsUpdate=true
+ }
 }
 function skinHours(skin,i,j,steps){
  const [nx,ny,nz]=skin.normal
  const [x,y,z]=skin.point((i+.5)/skin.cols,(j+.5)/skin.rows)
  let n=0
- for(const [,s] of steps)if(nx*s.x+ny*s.y+nz*s.z>0&&lit(x+nx*3,y+ny*.6,z+nz*3,s))n++
- return n/3
+ for(const [,s] of steps)if(nx*s.x+ny*s.y+nz*s.z>0&&lit(x+nx*FIELD.step*1.5,y+ny*.6,z+nz*FIELD.step*1.5,s))n++
+ return n*(area==='east'?40:20)/60
 }
 function drawSkins(steps){
- if(!skins.length)buildSkins()
- for(const skin of skins){
-  if(!projectMeshes[skin.index][0].visible||projectArea(skin.index)!==area)continue
-  const g=skin.canvas.getContext('2d'),image=g.createImageData(skin.cols,skin.rows)
-  for(let j=0;j<skin.rows;j++)for(let i=0;i<skin.cols;i++)image.data.set([...heatColor(skinHours(skin,i,j,steps)/10),255],((skin.rows-1-j)*skin.cols+i)*4)
-  g.putImageData(image,0,0)
-  skin.map.needsUpdate=true
- }
+ fillSkins(skin=>projectMeshes[skin.index][0].visible,(skin,i,j)=>heatColor(skinHours(skin,i,j,steps)/10))
 }
 let heatDate=''
 function drawHeat(date){
  if(heatDate===date)return
  heatDate=date
  if(!heights)buildHeights()
- const steps=sunSteps(date,20),g=heatCanvas.getContext('2d'),image=g.createImageData(HEAT.w,HEAT.h)
+ const step=area==='east'?40:20,steps=sunSteps(date,step),g=heatCanvas.getContext('2d'),image=g.createImageData(HEAT.w,HEAT.h)
  for(let j=0;j<HEAT.h;j++)for(let i=0;i<HEAT.w;i++){
   const x=HEAT.x+(i+.5)*HEAT.step,z=HEAT.z+(j+.5)*HEAT.step
   if(heightAt(x,z)>0)continue
   let n=0
   for(const [,sun] of steps)if(lit(x,0,z,sun))n++
   const k=(j*HEAT.w+i)*4
-  image.data.set([...heatColor(n/3/10),255],k)
+  image.data.set([...heatColor(n*step/60/10),255],k)
  }
  g.putImageData(image,0,0)
  heatTexture.needsUpdate=true
@@ -229,7 +268,7 @@ function updateSun(){
  shade.visible=!heatInput.checked
  heat.visible=heatInput.checked
  if(heatInput.checked)drawHeat(date)
- for(const skin of skins)skin.mesh.visible=heatInput.checked&&projectMeshes[skin.index][0].visible&&projectArea(skin.index)===area
+ showSkins(heatInput.checked)
  sunPanel.classList.toggle('heat',heatInput.checked)
  sunText.innerHTML='<b>'+clock(t)+'</b> 太陽在'+bearing(s.azimuth)+'方，高度 '+Math.max(0,s.altitude).toFixed(0)+'°<br>日出 '+clock(rise)+'　日落 '+clock(set)
  for(const b of sunPanel.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.day))
@@ -276,7 +315,7 @@ leaveSun=()=>{
  shade.material.opacity=plainSun.opacity
  shade.visible=true
  heat.visible=false
- for(const skin of skins)skin.mesh.visible=false
+ showSkins(false)
  renderer.shadowMap.needsUpdate=true
 }
 // Shared camera for the sunlight and price views
@@ -287,7 +326,7 @@ function aimTool(){
  camera.position.set(x-distance*.5,distance*.62,z+distance*.62)
 }
 areaChanged=()=>{
- [FIELD.x,FIELD.z]=fields[area]
+ [FIELD.x,FIELD.z,FIELD.size=900,FIELD.step=2]=fields[area]
  heights=null
  heatDate=''
  placeHeat()
@@ -310,7 +349,7 @@ function enterSun(){
  updateSun()
 }
 pickSun=ray=>{
- const hit=ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
+ const hit=ray.intersectObjects(targets(),false)[0]
  let point,normal=null,title,floors=''
  if(hit){
   point=hit.point
@@ -330,7 +369,7 @@ pickSun=ray=>{
  const now=sunHours(point.x,point.y,point.z,normal,date)
  const rows=[['春分','03-20'],['夏至','06-21'],['秋分','09-23'],['冬至','12-22']].map(([name,day])=>'<tr><th>'+name+'</th><td>'+sunHours(point.x,point.y,point.z,normal,year+'-'+day).hours.toFixed(1)+' 小時</td></tr>').join('')
  selected=-1
- details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意'+({huwei:'，灰色建物除登錄有樓層者外一律假設 4 層',zhengzi:'，灰色建物樓層依計畫圖的地形圖標註',anping:'，灰色建物樓層依計畫圖的地形圖標註，新建物除登錄有樓層者外多為假設',barclay:'，灰色建物樓層依 2024 至 2025 年測繪的地形圖標註'}[area]||'')+'，不能當作選屋或法定日照依據。</small>'
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意'+({huwei:'，灰色建物除登錄有樓層者外一律假設 4 層',zhengzi:'，灰色建物樓層依計畫圖的地形圖標註',anping:'，灰色建物樓層依計畫圖的地形圖標註，新建物除登錄有樓層者外多為假設',east:'，灰色建物樓層依 2024 至 2025 年測繪的地形圖標註'}[area]||'')+'，不能當作選屋或法定日照依據。</small>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}

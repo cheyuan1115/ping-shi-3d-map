@@ -38,8 +38,9 @@ const tenure={
  '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
  '嘉鑲｜平實段 32':['地上權',leased]
 }
-Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule,barclaySchedule)
-for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule,...barclaySchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
+Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule,barclaySchedule,eastSchedule)
+for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule,...barclaySchedule,...eastSchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
+Object.assign(tenure,eastTenure)
 tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
@@ -65,7 +66,7 @@ const homes={
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
-Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes,barclayHomes)
+Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes,barclayHomes,eastHomes)
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
@@ -87,6 +88,7 @@ function setYear(year){
  yearInput.value=year
  yearText.textContent=year>2032?'全部建案':year+' 年底'
  projectMeshes.forEach((list,i)=>{for(const mesh of list)mesh.visible=standing(i)})
+ dressEast()
  heights=null
  blockers=null
  heatDate=''
@@ -113,7 +115,7 @@ yearInput.oninput=()=>{
 const baseFocus=focusProject
 focusProject=i=>{
  // In the price view, labels and the project menu open the sales panel.
- if(tool===tools.price&&i>=0&&projectArea(i)===area){
+ if(tool===tools.price&&i>=0&&shows(projectArea(i))){
   if(!standing(i))setYear(2033)
   showPrice(i,null,0)
   return
@@ -128,8 +130,8 @@ focusProject=i=>{
 }
 // Blocks outside Ping-shi, commercial zones included from Zhengziliao on: completed sales grouped by block
 const blockOf=i=>{
- const start=areaStart[zoneRegion(Math.max(i,0))]
- return i>=areaStart.huwei.zones&&(zones[i][1]==='res'||zones[i][1]==='com'&&['zhengzi','anping','barclay'].includes(zoneRegion(i)))?i-start.zones+start.blocks:-1
+ const start=areaStart[regionOf('zones')(Math.max(i,0))]
+ return i>=areaStart.huwei.zones&&(zones[i][1]==='res'||zones[i][1]==='com'&&['zhengzi','anping','east'].includes(zoneRegion(i)))?i-start.zones+start.blocks:-1
 }
 function blockStats(b,kind='透天'){
  const rows=(blockSales[b]||[]).filter(r=>!r[8]&&(kind==='透天')===(r[1]==='透天'))
@@ -196,7 +198,13 @@ const middle=a=>{
  const s=[...a].sort((x,y)=>x-y),n=s.length
  return n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2
 }
+const statsKept=new Map()
 function priceStats(name,building='',low=0,high=99){
+ const key=[name,building,low,high].join('|')
+ if(!statsKept.has(key))statsKept.set(key,countStats(name,building,low,high))
+ return statsKept.get(key)
+}
+function countStats(name,building,low,high){
  const rows=(sales[name]||[]).filter(r=>(!building||r[0]===building)&&r[1]>=low&&r[1]<=high)
  if(!rows.length)return null
  const units=rows.map(r=>r[3])
@@ -210,17 +218,9 @@ const PRICE=[25,70]
 const HOUSE=[1500,5500]
 const grey=[92,108,122]
 function paintSkins(color,roofs){
- if(!skins.length)buildSkins()
  heatDate=''
- for(const skin of skins){
-  const on=projectArea(skin.index)===area&&standing(skin.index)&&(roofs||!skin.normal[1])
-  skin.mesh.visible=on
-  if(!on)continue
-  const g=skin.canvas.getContext('2d'),image=g.createImageData(skin.cols,skin.rows)
-  for(let j=0;j<skin.rows;j++)for(let i=0;i<skin.cols;i++)image.data.set([...color(skin,i,j),255],((skin.rows-1-j)*skin.cols+i)*4)
-  g.putImageData(image,0,0)
-  skin.map.needsUpdate=true
- }
+ fillSkins(skin=>standing(skin.index)&&(roofs||!skin.normal[1]),color)
+ showSkins(true)
 }
 function paintPrices(){
  paintBlocks(area!=='pingshi')
@@ -321,7 +321,7 @@ function listProgress(){
  const place=document.querySelector('#sellList'),groups=[['預售與新建',[]],['已完工',[]],['還沒有成交登錄',[]],['社會住宅，不出售',[]]]
  projects.forEach((p,i)=>{
   const name=p[0]
-  if(projectArea(i)!==area||!homes[name])return
+  if(!shows(projectArea(i))||!homes[name])return
   groups[onlyRent(name)?3:!registered[name]?2:finished.has(name)?1:0][1].push([name,i])
  })
  place.textContent=''
@@ -364,13 +364,13 @@ leaveSun=()=>{
  refreshMode=()=>{}
  legend.hidden=false
  details.hidden=true
- for(const skin of skins)skin.mesh.visible=false
+ showSkins(false)
  paintBlocks(false)
 }
 function pickTower(ray){
- const hit=ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
+ const hit=ray.intersectObjects(targets(),false)[0]
  if(area!=='pingshi'){
-  const mass=ray.intersectObjects(blockMeshes,false)[0]
+  const mass=ray.intersectObjects(blockTargets(),false)[0]
   if(!hit||mass&&mass.distance<hit.distance-15){
    const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
    const b=mass?mass.object.userData.block:point?blockOf(zoneAt(point.x,point.z)):-1
@@ -406,18 +406,19 @@ function enterTool(next){
 }
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
 let priceSort='median'
+const projectAt=new Map(projects.map((p,i)=>[p[0],i]))
 function addPriceRow(name,place,no){
  const s=priceStats(name),house=houses.has(name),row=document.createElement('button')
  row.innerHTML='<small style="min-width:16px">'+no+'</small><span>'+name+(area==='pingshi'?' '+tenureTag(name):'')+'</span><b>'+(priceSort==='total'?wan(s.total):s.median.toFixed(1))+'</b><small>'+(priceSort==='total'?s.median.toFixed(1)+'／坪':wan(s.total)+' 萬')+'<br>'+s.count+' 筆</small>'
  row.onclick=()=>{
-  const i=projects.findIndex(p=>p[0]===name)
+  const i=projectAt.get(name)
   if(!standing(i))setYear(2033)
   showPrice(i,null,0)
  }
  place.append(row)
 }
 function listPrices(){
- const names=Object.keys(sales).filter(name=>projectArea(projects.findIndex(p=>p[0]===name))===area)
+ const names=Object.keys(sales).filter(name=>shows(projectArea(projectAt.get(name))))
  const flats=document.querySelector('#priceList'),rows=document.querySelector('#houseList')
  flats.textContent=rows.textContent=''
  const byPrice=(a,b)=>priceStats(b)[priceSort]-priceStats(a)[priceSort],what=priceSort==='total'?'每戶總價中位數（萬元）':'每坪中位數（萬元）'

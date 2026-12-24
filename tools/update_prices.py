@@ -4,7 +4,7 @@ data/sales.csv keeps every relevant raw row with the file it came from. Each run
 releases that are not stored yet, and replaces a quarter's releases once its season
 file is out. Nothing is written when a download is broken or the totals drop.
 """
-import collections, csv, datetime, io, json, os, re, statistics, subprocess, sys, tempfile, zipfile
+import collections, csv, datetime, functools, io, json, os, re, statistics, subprocess, sys, tempfile, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORE = os.path.join(ROOT, 'data', 'sales.csv')
@@ -15,6 +15,10 @@ PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實
            '虎隱': '宗大虎隱', 'PARK626': '日東昇 Park626 森美', '春福裕境': '春福裕境', 'VA6': '永龍 VA6 巴哈', '舜之璽': '舜之璽', '府都KT': '府都KT',
            '仰哲': '仰哲', '謙謙': '謙謙', '祥閤VII': '祥閤VII',
            '松丹達麗': '松丹達麗', '研森': '研森', '巴克禮PARK': '巴克禮PARK', '清景麟巴克禮': '清景麟巴克禮', 'MOMA17': 'MoMA17', 'MOMA15': 'MoMA15'}
+# The rest of the East District: names must match in full
+EAST = {n.upper(): n for n in ('宏福悅', '松之苑', '昕視界', '和宜仁和', '佳鋐首邑', '國泰磐耘', '貝森朵夫第10期', '皇鼎森琚', '大謙', '巷寓所', '郡騰吾與森', '松下幸之住',
+                               '仁和琢白', '理白', '旭墅6', 'Sunny Life', 'IN-1', '聿川町', '郡騰慕光', '呈豐日日 33')}
+EAST |= {'邰欣地堡70': '邰欣地堡70期', '僑昱SUNNY  LIFE': 'Sunny Life'}
 # Annan District names around Jiufenzi must match in full, because several builders reuse short names there
 JIUFEN = {n: n for n in ('湖映白', '悅讀耶魯', '一字寬', '一字得', '皇龍天韻', '海富深見', '太穩森居', '璞日', '河睦', '艾美館No.8', '永龍羅馬VA5', '臺邦悅河恬',
                          '臺邦悅河閑', '水律川', '水晴川', '水雲川', '佳展大景', '詠泉津', '山豐海富E+', '水岸青', 'THE LEHUO 樂活', '邰欣地堡67期', '邰欣地堡69期',
@@ -30,10 +34,17 @@ ZHENGZI_STREETS = re.compile('文成|文賢[一二三]街|文賢路1122巷|育[�
 ANPING = {n.upper(): n for n in ('愛琴海', '聯上海棠', '水星光', '元翰門', 'UNi PARK', '佳鋐謙邑')}
 ANPING |= {'市政大道': '市政大道（第五大道）', '第五大道': '市政大道（第五大道）'}
 ANPING_STREETS = re.compile('永華(路(二|2)段|[789七八九]街)|健康(路(三|3)段|[二三]街|新路)|國平[東西南北]?路|郡平路|府平路|育平|建平[七八]街|華平路|平通路|國勝路')
-# Finished communities in Huweiliao, Jiufenzi, Zhengziliao, Anping and around Barclay Park, told apart by house number and completion date
+# Finished communities in Huweiliao, Jiufenzi, Zhengziliao, Anping and the East District, told apart by house number and completion date
 with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
     COMMUNITIES = json.load(f)
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js)
+# Communities of the wider East District list their house numbers one by one ('doors') instead of a pattern
+DOORS = collections.defaultdict(list)
+for _name, _c in COMMUNITIES.items():
+    for _street, _numbers in _c.get('doors', {}).items():
+        for _n in _numbers.split():
+            DOORS[_street + _n].append(_name)
+PATTERNS = {n: re.compile(c['address']) for n, c in COMMUNITIES.items() if 'address' in c}
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
@@ -57,12 +68,16 @@ def short_address(text):
     return found[1] + found[2] + ''.join('-' + x for x in found.groups()[2:] if x) if found else text
 
 
+@functools.lru_cache(None)
+def communities_at(address):
+    return [n for n, p in PATTERNS.items() if p.fullmatch(address)] + DOORS.get(address, [])
+
+
 def community_of(row):
     if not row['建築完成年月']:
         return None
-    address = short_address(row['土地位置建物門牌'])
-    return next((name for name, c in COMMUNITIES.items()
-                 if row['建築完成年月'].zfill(7) in c.get('done', row['建築完成年月'].zfill(7)).split() and re.fullmatch(c['address'], address)), None)
+    done = row['建築完成年月'].zfill(7)
+    return next((n for n in communities_at(short_address(row['土地位置建物門牌'])) if done in COMMUNITIES[n].get('done', done).split()), None)
 
 
 def block_of(row):
@@ -105,7 +120,7 @@ def presale_of(row):
         return ZHENGZI.get(name)
     if '南市安平區' in row['土地位置建物門牌']:
         return ANPING.get(name)
-    return next((v for k, v in PRESALE.items() if k in name), None)
+    return EAST.get(name) or next((v for k, v in PRESALE.items() if k in name), None)
 
 
 def fetch(path):
@@ -354,7 +369,7 @@ def main():
     if sum(map(len, blocks.values())) < old_blocks * .98:
         raise SystemExit('Block sales dropped; nothing written')
     through = max(r['來源'] for r in rows if 'S' not in r['來源'])
-    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *ZHENGZI.values(), *ANPING.values()]) if sales[n] or units.get(n)]
+    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *ZHENGZI.values(), *ANPING.values(), *EAST.values()]) if sales[n] or units.get(n)]
     dump = lambda table: ',\n'.join(" '%s':%s" % (n, json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if table.get(n))
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
             '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'
