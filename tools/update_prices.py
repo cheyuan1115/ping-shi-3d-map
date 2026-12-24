@@ -13,7 +13,8 @@ STAR = '和宜世界巨星'
 # Text in the registered project name -> name on the map
 PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實薈・厚森', '夢公園': '清景麟夢公園', '艾美': '艾美新時代', '巨星': STAR,
            '虎隱': '宗大虎隱', 'PARK626': '日東昇 Park626 森美', '春福裕境': '春福裕境', 'VA6': '永龍 VA6 巴哈', '舜之璽': '舜之璽', '府都KT': '府都KT',
-           '仰哲': '仰哲', '謙謙': '謙謙', '祥閤VII': '祥閤VII'}
+           '仰哲': '仰哲', '謙謙': '謙謙', '祥閤VII': '祥閤VII',
+           '松丹達麗': '松丹達麗', '研森': '研森', '巴克禮PARK': '巴克禮PARK', '清景麟巴克禮': '清景麟巴克禮', 'MOMA17': 'MoMA17', 'MOMA15': 'MoMA15'}
 # Annan District names around Jiufenzi must match in full, because several builders reuse short names there
 JIUFEN = {n: n for n in ('湖映白', '悅讀耶魯', '一字寬', '一字得', '皇龍天韻', '海富深見', '太穩森居', '璞日', '河睦', '艾美館No.8', '永龍羅馬VA5', '臺邦悅河恬',
                          '臺邦悅河閑', '水律川', '水晴川', '水雲川', '佳展大景', '詠泉津', '山豐海富E+', '水岸青', 'THE LEHUO 樂活', '邰欣地堡67期', '邰欣地堡69期',
@@ -29,10 +30,10 @@ ZHENGZI_STREETS = re.compile('文成|文賢[一二三]街|文賢路1122巷|育[�
 ANPING = {n.upper(): n for n in ('愛琴海', '聯上海棠', '水星光', '元翰門', 'UNi PARK', '佳鋐謙邑')}
 ANPING |= {'市政大道': '市政大道（第五大道）', '第五大道': '市政大道（第五大道）'}
 ANPING_STREETS = re.compile('永華(路(二|2)段|[789七八九]街)|健康(路(三|3)段|[二三]街|新路)|國平[東西南北]?路|郡平路|府平路|育平|建平[七八]街|華平路|平通路|國勝路')
-# Finished communities in Huweiliao, Jiufenzi, Zhengziliao and Anping, told apart by house number and completion date
+# Finished communities in Huweiliao, Jiufenzi, Zhengziliao, Anping and around Barclay Park, told apart by house number and completion date
 with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
     COMMUNITIES = json.load(f)
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js)
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')

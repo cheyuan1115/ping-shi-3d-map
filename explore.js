@@ -38,8 +38,8 @@ const tenure={
  '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
  '嘉鑲｜平實段 32':['地上權',leased]
 }
-Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule)
-for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
+Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule,barclaySchedule)
+for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule,...barclaySchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
 tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
@@ -65,11 +65,14 @@ const homes={
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
-Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes)
+Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes,barclayHomes)
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
- if(finished.has(name))return '<p><b class="lotname">戶數</b> '+h[0]+' 戶<br><b class="lotname">有成交</b> '+(registered[name]||0)+' 戶（'+Math.round((registered[name]||0)/h[0]*100)+'%）<br><span class="meter"><i style="width:'+(registered[name]||0)/h[0]*100+'%"></i></span><small>'+h[2]+'。成交戶數含轉手的同一戶只算一次，其餘可能是未出售、建商或地主保留，無法分辨。</small></p>'
+ if(finished.has(name)){
+  const all=h[0]+h[1],done=registered[name]||0
+  return '<p><b class="lotname">戶數</b> '+h[0]+' 戶'+(h[1]?'，店面 '+h[1]+' 間':'')+'<br><b class="lotname">有成交</b> '+done+' 戶／共 '+all.toLocaleString()+' 戶（'+Math.round(done/all*100)+'%）<br><span class="meter"><i style="width:'+done/all*100+'%"></i></span><small>'+h[2]+(done<all?'。成交戶數含轉手的同一戶只算一次，其餘可能是未出售、建商或地主保留，無法分辨。':'。同一戶轉手多次只算一次。')+'</small></p>'
+ }
  const [units,shops,note]=h,sold=registered[name],total=units+shops,about=name==='國城寳實'?'約 ':''
  return '<p><b class="lotname">戶數</b> '+about+units.toLocaleString()+' 戶'+(shops?'，店面 '+shops+' 間':'')+
  (sold?'<br><b class="lotname">已登錄</b> '+sold+' 戶／共'+(about||' ')+total.toLocaleString()+' 戶（'+about+Math.round(sold/total*100)+'%）<br><span class="meter"><i style="width:'+sold/total*100+'%"></i></span>':'')+
@@ -123,10 +126,10 @@ focusProject=i=>{
  const all=details.querySelector('.allsales')
  if(all)all.onclick=()=>showPrice(i,null,0)
 }
-// Blocks outside Ping-shi, commercial zones included in Zhengziliao and Anping: completed sales grouped by block
+// Blocks outside Ping-shi, commercial zones included from Zhengziliao on: completed sales grouped by block
 const blockOf=i=>{
  const start=areaStart[zoneRegion(Math.max(i,0))]
- return i>=areaStart.huwei.zones&&(zones[i][1]==='res'||zones[i][1]==='com'&&['zhengzi','anping'].includes(zoneRegion(i)))?i-start.zones+start.blocks:-1
+ return i>=areaStart.huwei.zones&&(zones[i][1]==='res'||zones[i][1]==='com'&&['zhengzi','anping','barclay'].includes(zoneRegion(i)))?i-start.zones+start.blocks:-1
 }
 function blockStats(b,kind='透天'){
  const rows=(blockSales[b]||[]).filter(r=>!r[8]&&(kind==='透天')===(r[1]==='透天'))
