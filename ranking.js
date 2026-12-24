@@ -1,4 +1,5 @@
 // Ranking of all Tainan districts. Data: rank.js, written by tools/rank.py.
+// The communities on the map are ranked from prices.js, so a new area joins by its entry in "inside".
 {
  // Each row: price per ping, total, count of sales
  const kinds={
@@ -9,7 +10,7 @@
  }
  const heads=['單價','總價','筆數'],volume=['近 1 年','2023 年起','案數']
  const inside={東區:['east','pingshi','huwei'],安南區:['jiufen'],北區:['north'],安平區:['anping'],中西區:['west']}
- const enough=10,pick=document.querySelector('#rankBy'),table=document.querySelector('#rankTable')
+ const enough=10,least=3,first=15,pick=document.querySelector('#rankBy'),table=document.querySelector('#rankTable')
  let by=0
  const cell=text=>String(text).replace(/[&<>]/g,c=>'&#'+c.charCodeAt()+';')
  const unit=v=>v?v.toFixed(1):'－',total=v=>v?v.toLocaleString():'－'
@@ -19,6 +20,39 @@
   const all=Object.entries(ranking).map(([name,d])=>[name,kinds[kind].row(d)]).filter(([,r])=>kind==='pre'?r[1]:r[2]).sort((a,b)=>b[1][column]-a[1][column])
   const ok=([,r])=>kind==='pre'||r[2]>=enough
   return [all.filter(ok),all.filter(x=>!ok(x))]
+ }
+ // Communities drawn on the map: price per ping, total, count of sales since 2021
+ function mapRank(box,name){
+  const all=projects.map((p,i)=>[p[0],i]).filter(([n,i])=>inside[name].includes(projectArea(i))&&priceStats(n)).map(([n,i])=>[n,i,priceStats(n)])
+  const columns=[['單價',s=>s.median,unit],['總價',s=>s.total,v=>Math.round(v).toLocaleString()],['筆數',s=>s.count,total]]
+  let type=all.some(([n])=>!houses.has(n))?0:1,order=0,open=false
+  const draw=()=>{
+   const list=all.filter(([n])=>houses.has(n)===(type===1)),ranked=list.filter(([,,s])=>s.count>=least).sort((a,b)=>columns[order][1](b[2])-columns[order][1](a[2])||b[2].count-a[2].count)
+   box.innerHTML='<div class="kinds">'+['大樓','透天'].map((t,i)=>'<button data-type="'+i+'" aria-pressed="'+(i===type)+'">'+t+' '+all.filter(([n])=>houses.has(n)===(i===1)).length+'</button>').join('')+'</div>'+
+    '<table class="dense"><thead><tr><th></th><th>社區</th>'+columns.map(([h],i)=>'<th><button data-c="'+i+'" aria-pressed="'+(i===order)+'">'+h+(i===order?'▼':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
+    ranked.slice(0,open?undefined:first).map(([n,i,s],k)=>'<tr data-i="'+i+'" tabindex="0"><td>'+(k+1)+'</td><td>'+cell(n)+'</td>'+columns.map(([,v,show],c)=>'<td'+(c===order?' class="on"':'')+'>'+show(v(s))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
+    (ranked.length>first?'<button class="go more">'+(open?'只看前 '+first+' 名':'顯示全部 '+ranked.length+' 個')+'</button>':'')+
+    (list.length>ranked.length?'<small>另有 '+(list.length-ranked.length)+' 個成交不足 '+least+' 筆，不列名次。</small>':'')
+   for(const b of box.querySelectorAll('[data-type]'))b.onclick=()=>{
+    type=Number(b.dataset.type)
+    open=false
+    draw()
+   }
+   for(const b of box.querySelectorAll('[data-c]'))b.onclick=()=>{
+    order=Number(b.dataset.c)
+    draw()
+   }
+   const more=box.querySelector('.more')
+   if(more)more.onclick=()=>{
+    open=!open
+    draw()
+   }
+   for(const row of box.querySelectorAll('tr[data-i]')){
+    row.onclick=()=>focusProject(Number(row.dataset.i))
+    row.onkeydown=e=>{if(e.key==='Enter')row.onclick()}
+   }
+  }
+  draw()
  }
  function showDistrict(name){
   const d=ranking[name]
@@ -32,11 +66,12 @@
   }
   details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+
    '<table class="dense"><tr><th>近 1 年中位數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th><th>坪數</th><th>筆數</th></tr>'+line('預售大樓','new')+line('成屋大樓','flat')+line('成屋透天','house')+'</table>'+
+   (inside[name]?'<p>已有細部地圖：</p>'+inside[name].map(a=>'<button class="go" data-go="'+a+'">'+areas[a].title.split(' ')[0]+'</button>').join('')+'<p><b style="font-size:15px">地圖社區排行</b><br>預售與成屋都算，2021 年起成交的中位數，點社區看位置</p><div id="mapRank"></div>':'')+
    (d.years.length?'<table class="dense"><tr><th>預售簽約年</th>'+d.years.map(y=>'<th>'+y[0]+'</th>').join('')+'</tr><tr><td>筆數</td>'+d.years.map(y=>'<td>'+y[1].toLocaleString()+'</td>').join('')+'</tr></table>':'')+
-   (inside[name]?'<p>已有細部地圖：</p>'+inside[name].map(a=>'<button class="go" data-go="'+a+'">'+areas[a].title.split(' ')[0]+'</button>').join(''):'')+
    (d.top.length?'<p><b style="font-size:15px">預售建案排行</b><br>2023 年起 '+d.projects+' 案，點欄位換排序</p><table class="dense" id="projectRank"><thead></thead><tbody></tbody></table>':'')+
    '<small>單價已扣車位，總價含車位，都是中位數，坪數為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。累計多、近 1 年少，可能是賣完了，也可能是賣不動，登錄資料分不出來。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
   openDetails()
+  if(inside[name])mapRank(details.querySelector('#mapRank'),name)
   const box=details.querySelector('#projectRank')
   // Columns: price per ping, total, contracts in the last year, contracts since 2023
   const columns=[['單價',3],['總價',4],['近1年',2],['累計',1]]
