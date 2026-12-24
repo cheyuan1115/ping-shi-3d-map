@@ -3,7 +3,7 @@
 data/rank.csv keeps one short row per sale: presales signed since 2023 and completed homes signed
 in the last 13 months. A quarter's releases are replaced once its season file is out.
 """
-import collections, csv, datetime, io, json, os, re, statistics, subprocess, sys
+import collections, csv, datetime, hashlib, io, json, os, re, statistics, subprocess, sys
 import update_prices as base
 
 STORE = os.path.join(base.ROOT, 'data', 'rank.csv')
@@ -141,7 +141,10 @@ def main():
     index = os.path.join(base.ROOT, 'index.html')
     with open(index, encoding='utf-8', newline='') as f:
         page = f.read()
-    page, count = re.subn(r'rank\.js(\?v=[\w-]+)?"', 'rank.js?v=%s"' % day, page)
+    # Named after the content, so a browser never pairs new code with stored old data
+    with open(os.path.join(base.ROOT, 'rank.js'), 'rb') as f:
+        version = hashlib.sha256(f.read().replace(b'\r\n', b'\n')).hexdigest()[:10]
+    page, count = re.subn(r'rank\.js(\?v=[\w-]+)?"', 'rank.js?v=%s-%s"' % (day, version), page)
     if count != 1:
         raise SystemExit('rank.js is not linked once in index.html')
     with open(index, 'w', encoding='utf-8', newline='') as f:
