@@ -1,0 +1,332 @@
+// Sun position for the model origin, 22.995 N 120.2364 E, Taiwan time (UTC+8).
+const RAD=Math.PI/180
+function sunAt(date,minutes){
+ const [y,m,d]=date.split('-').map(Number)
+ const days=Date.UTC(y,m-1,d)/86400000-10957.5+(minutes-480)/1440
+ const g=(357.529+.98560028*days)*RAD
+ const q=280.459+.98564736*days
+ const l=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*RAD
+ const e=(23.439-.00000036*days)*RAD
+ const ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))
+ const dec=Math.asin(Math.sin(e)*Math.sin(l))
+ const hour=((280.46062+360.98564737*days+120.2364)*RAD)-ra
+ const lat=22.995*RAD
+ const altitude=Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour))
+ const east=-Math.cos(dec)*Math.sin(hour)
+ const north=Math.sin(dec)*Math.cos(lat)-Math.cos(dec)*Math.cos(hour)*Math.sin(lat)
+ return {altitude:altitude/RAD,azimuth:(Math.atan2(east,north)/RAD+360)%360,x:east,y:Math.sin(altitude),z:-north}
+}
+// Sunrise and sunset use the standard -0.833 degree horizon.
+function daylight(date){
+ const up=t=>sunAt(date,t).altitude>-.833
+ let rise=240,set=1200
+ while(!up(rise))rise++
+ while(!up(set))set--
+ return [rise,set]
+}
+const clock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')
+const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][Math.round(a/45)%8]
+
+// Building heights on a 2 m grid, used to test whether a point can see the sun.
+const FIELD={x:-900,z:-900,size:900,step:2}
+let heights=null
+function buildHeights(){
+ const c=document.createElement('canvas')
+ c.width=c.height=FIELD.size
+ const g=c.getContext('2d',{willReadFrequently:true})
+ g.fillStyle='#000'
+ g.fillRect(0,0,c.width,c.height)
+ g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
+ const shapes=district.buildings.map(([h,points])=>[h,points])
+ for(const p of projects)for(const [,x,z,w,d,h] of p[4])shapes.push([h,[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]])
+ shapes.sort((a,b)=>a[0]-b[0])
+ for(const [h,points] of shapes){
+  g.fillStyle='rgb('+Math.min(255,Math.round(h*2))+',0,0)'
+  g.beginPath()
+  for(const [x,z] of points)g.lineTo(x,z)
+  g.fill()
+ }
+ const data=g.getImageData(0,0,c.width,c.height).data
+ heights=new Float32Array(FIELD.size*FIELD.size)
+ for(let i=0;i<heights.length;i++)heights[i]=data[i*4]/2
+}
+function heightAt(x,z){
+ const i=Math.floor((x-FIELD.x)/FIELD.step),j=Math.floor((z-FIELD.z)/FIELD.step)
+ return i<0||j<0||i>=FIELD.size||j>=FIELD.size?-1:heights[j*FIELD.size+i]
+}
+function lit(x,y,z,sun){
+ if(sun.y<=0)return false
+ const flat=Math.hypot(sun.x,sun.z),dx=sun.x/flat*2,dz=sun.z/flat*2,dy=sun.y/flat*2
+ for(;y<128;){
+  x+=dx
+  z+=dz
+  y+=dy
+  const h=heightAt(x,z)
+  if(h<0)return true
+  if(h>y)return false
+ }
+ return true
+}
+function sunSteps(date,step){
+ const [rise,set]=daylight(date),list=[]
+ for(let t=rise+step/2;t<set;t+=step)list.push([t,sunAt(date,t)])
+ return list
+}
+// Exact check for one clicked point: rays against the building volumes themselves.
+const caster=new THREE.Raycaster()
+let blockers=null
+function clear(origin,sun){
+ if(sun.y<=0)return false
+ if(!blockers){
+  blockers=[]
+  scene.updateMatrixWorld(true)
+  scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow)blockers.push(o)})
+ }
+ caster.set(origin,new THREE.Vector3(sun.x,sun.y,sun.z).normalize())
+ return !caster.intersectObjects(blockers,false).length
+}
+// Direct sun on a surface point; normal is null for open ground.
+function sunHours(x,y,z,normal,date){
+ const spans=[]
+ let total=0
+ const origin=new THREE.Vector3(x,y,z)
+ if(normal)origin.addScaledVector(normal,.5)
+ for(const [t,sun] of sunSteps(date,5)){
+  const seen=(!normal||normal.x*sun.x+normal.y*sun.y+normal.z*sun.z>0)&&clear(origin,sun)
+  if(!seen)continue
+  total+=5
+  const last=spans[spans.length-1]
+  if(last&&t-last[1]<6)last[1]=t
+  else spans.push([t,t])
+ }
+ return {hours:total/60,spans:spans.map(([a,b])=>[a-2.5,b+2.5])}
+}
+
+const sunPanel=document.querySelector('#sun')
+const sunButton=document.querySelector('#sunlight')
+const dateInput=sunPanel.querySelector('[type=date]')
+const timeInput=sunPanel.querySelector('[type=range]')
+const heatInput=sunPanel.querySelector('[type=checkbox]')
+const playButton=sunPanel.querySelector('#sunPlay')
+const sunText=sunPanel.querySelector('output')
+const plainSun={position:sun.position.clone(),color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
+const HEAT={x:-300,z:-380,w:180,h:215,step:4}
+const heatCanvas=document.createElement('canvas')
+heatCanvas.width=HEAT.w
+heatCanvas.height=HEAT.h
+const heatTexture=new THREE.CanvasTexture(heatCanvas)
+heatTexture.colorSpace=THREE.SRGBColorSpace
+const heat=new THREE.Mesh(new THREE.PlaneGeometry(HEAT.w*HEAT.step,HEAT.h*HEAT.step),new THREE.MeshBasicMaterial({map:heatTexture,transparent:true,opacity:.82,depthWrite:false}))
+heat.rotation.x=-Math.PI/2
+heat.position.set(HEAT.x+HEAT.w*HEAT.step/2,.4,HEAT.z+HEAT.h*HEAT.step/2)
+heat.visible=false
+scene.add(heat)
+const ramp=[[38,50,110],[48,120,170],[120,190,140],[250,215,90],[255,150,60]]
+function heatColor(v){
+ const p=Math.min(.999,Math.max(0,v))*4,i=Math.floor(p),f=p-i
+ return ramp[i].map((a,k)=>a+(ramp[i+1][k]-a)*f)
+}
+// One sample per floor and about every 4 m along each facade, plus the roof.
+const FACES=[[1,0],[-1,0],[0,1],[0,-1]]
+const skins=[]
+function buildSkins(){
+ for(const p of projects)for(const [,x,z,w,d,h,levels] of p[4]){
+  for(const [nx,nz] of FACES){
+   const span=nx?d:w
+   addSkin(Math.max(2,Math.round(span/4)),levels,span,h,(u,v)=>[x+nx*w/2+(nx?0:nz*(u-.5)*w),v*h,z+nz*d/2+(nx?-nx*(u-.5)*d:0)],[nx,0,nz],
+    mesh=>{
+     mesh.position.set(x+nx*(w/2+.35),h/2,z+nz*(d/2+.35))
+     mesh.rotation.y=Math.atan2(nx,nz)
+    })
+  }
+  addSkin(Math.round(w/4),Math.round(d/4),w,d,(u,v)=>[x+(u-.5)*w,h,z-(v-.5)*d],[0,1,0],mesh=>{
+   mesh.position.set(x,h+.15,z)
+   mesh.rotation.x=-Math.PI/2
+  })
+ }
+}
+function addSkin(cols,rows,width,height,point,normal,place){
+ const canvas=document.createElement('canvas')
+ canvas.width=cols
+ canvas.height=rows
+ const map=new THREE.CanvasTexture(canvas)
+ map.colorSpace=THREE.SRGBColorSpace
+ map.magFilter=THREE.NearestFilter
+ map.minFilter=THREE.LinearFilter
+ map.generateMipmaps=false
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map}))
+ place(mesh)
+ mesh.visible=false
+ scene.add(mesh)
+ skins.push({canvas,map,mesh,cols,rows,point,normal})
+}
+function skinHours(skin,i,j,steps){
+ const [nx,ny,nz]=skin.normal
+ const [x,y,z]=skin.point((i+.5)/skin.cols,(j+.5)/skin.rows)
+ let n=0
+ for(const [,s] of steps)if(nx*s.x+ny*s.y+nz*s.z>0&&lit(x+nx*3,y+ny*.6,z+nz*3,s))n++
+ return n/3
+}
+function drawSkins(steps){
+ if(!skins.length)buildSkins()
+ for(const skin of skins){
+  const g=skin.canvas.getContext('2d'),image=g.createImageData(skin.cols,skin.rows)
+  for(let j=0;j<skin.rows;j++)for(let i=0;i<skin.cols;i++)image.data.set([...heatColor(skinHours(skin,i,j,steps)/10),255],((skin.rows-1-j)*skin.cols+i)*4)
+  g.putImageData(image,0,0)
+  skin.map.needsUpdate=true
+ }
+}
+let heatDate=''
+function drawHeat(date){
+ if(heatDate===date)return
+ heatDate=date
+ if(!heights)buildHeights()
+ const steps=sunSteps(date,20),g=heatCanvas.getContext('2d'),image=g.createImageData(HEAT.w,HEAT.h)
+ for(let j=0;j<HEAT.h;j++)for(let i=0;i<HEAT.w;i++){
+  const x=HEAT.x+(i+.5)*HEAT.step,z=HEAT.z+(j+.5)*HEAT.step
+  if(heightAt(x,z)>0)continue
+  let n=0
+  for(const [,sun] of steps)if(lit(x,0,z,sun))n++
+  const k=(j*HEAT.w+i)*4
+  image.data.set([...heatColor(n/3/10),255],k)
+ }
+ g.putImageData(image,0,0)
+ heatTexture.needsUpdate=true
+ drawSkins(steps)
+}
+function updateSun(){
+ const date=dateInput.value||today()
+ const [rise,set]=daylight(date)
+ timeInput.min=rise
+ timeInput.max=set
+ const t=Number(timeInput.value),s=sunAt(date,t)
+ const height=Math.max(s.y,.015)
+ sun.position.set(s.x*830,height*830,s.z*830)
+ const low=Math.min(1,Math.max(0,s.altitude/25))
+ sun.color.setRGB(1,.62+.36*low,.36+.56*low)
+ sun.intensity=.7+1.7*low
+ shade.material.opacity=.55
+ shade.visible=!heatInput.checked
+ heat.visible=heatInput.checked
+ if(heatInput.checked)drawHeat(date)
+ for(const skin of skins)skin.mesh.visible=heatInput.checked
+ sunPanel.classList.toggle('heat',heatInput.checked)
+ sunText.innerHTML='<b>'+clock(t)+'</b> 太陽在'+bearing(s.azimuth)+'方，高度 '+Math.max(0,s.altitude).toFixed(0)+'°<br>日出 '+clock(rise)+'　日落 '+clock(set)
+ for(const b of sunPanel.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.day))
+ renderer.shadowMap.needsUpdate=true
+ render()
+}
+function today(){
+ return new Date(Date.now()+288e5).toISOString().slice(0,10)
+}
+let playing=0
+function stopSun(){
+ cancelAnimationFrame(playing)
+ playing=0
+ playButton.textContent='播放'
+}
+function playSun(){
+ if(playing)return stopSun()
+ playButton.textContent='暫停'
+ heatInput.checked=false
+ if(Number(timeInput.value)>=Number(timeInput.max)-1)timeInput.value=timeInput.min
+ let last=performance.now()
+ const tick=now=>{
+  const next=Number(timeInput.value)+Math.min(100,now-last)*.06
+  if(now-last>=33){
+   last=now
+   timeInput.value=next
+   updateSun()
+   if(next>=Number(timeInput.max))return stopSun()
+  }
+  playing=requestAnimationFrame(tick)
+ }
+ playing=requestAnimationFrame(tick)
+}
+leaveSun=()=>{
+ if(!sunMode)return
+ sunMode=false
+ stopSun()
+ sunPanel.hidden=true
+ legend.hidden=false
+ sunButton.setAttribute('aria-pressed','false')
+ sun.position.copy(plainSun.position)
+ sun.color.copy(plainSun.color)
+ sun.intensity=plainSun.intensity
+ shade.material.opacity=plainSun.opacity
+ shade.visible=true
+ heat.visible=false
+ for(const skin of skins)skin.mesh.visible=false
+ renderer.shadowMap.needsUpdate=true
+}
+function enterSun(){
+ switchLand(false)
+ sunMode=true
+ sunPanel.hidden=false
+ legend.hidden=true
+ sunButton.setAttribute('aria-pressed','true')
+ document.querySelector('header small').textContent='日照模擬 · 點樓面或地面看日照時數'
+ if(!dateInput.value)dateInput.value=today()
+ controls.target.set(40,0,40)
+ const distance=Math.max(1120,900/camera.aspect)
+ camera.position.set(-distance*.32,distance*.78,40+distance*.62)
+ controls.update()
+ updateSun()
+}
+pickSun=ray=>{
+ const hit=ray.intersectObjects(pickable,false)[0]
+ let point,normal=null,title,floors=''
+ if(hit){
+  point=hit.point
+  normal=hit.face.normal
+  const mesh=hit.object,project=projects[mesh.userData.index]
+  const part=project[4].find(p=>p[1]===mesh.position.x&&p[2]===mesh.position.z&&p[5]===mesh.scale.y)
+  const side=normal.y>.5?'屋頂':(normal.x>.5?'東':normal.x<-.5?'西':normal.z>.5?'南':'北')+'向立面'
+  const floor=normal.y>.5?'':'　約 '+Math.min(part[6],Math.floor(point.y/part[5]*part[6])+1)+' 樓'
+  title=project[0]+' '+part[0]+'<br>'+side+floor
+  if(normal.y<.5&&part[6]>2)floors='<table><tr><th>同一位置</th><th>當天日照</th></tr>'+[...new Set([part[6],Math.ceil(part[6]*.75),Math.ceil(part[6]/2),Math.ceil(part[6]/4),1])].map(n=>'<tr><td>'+n+' 樓</td><td>'+sunHours(point.x,(n-.5)*part[5]/part[6],point.z,normal,dateInput.value||today()).hours.toFixed(1)+' 小時</td></tr>').join('')+'</table>'
+ }else{
+  point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
+  if(!point||heightAtReady(point.x,point.z)!==0)return
+  title='地面'
+ }
+ const date=dateInput.value||today(),year=date.slice(0,4)
+ const now=sunHours(point.x,point.y,point.z,normal,date)
+ const rows=[['春分','03-20'],['夏至','06-21'],['秋分','09-23'],['冬至','12-22']].map(([name,day])=>'<tr><th>'+name+'</th><td>'+sunHours(point.x,point.y,point.z,normal,year+'-'+day).hours.toFixed(1)+' 小時</td></tr>').join('')
+ selected=-1
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，且圖上建案全部完工。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意，不能當作選屋或法定日照依據。</small>'
+ details.hidden=false
+ details.scrollTop=0
+ details.querySelector('button').onclick=()=>{details.hidden=true}
+ render()
+}
+function heightAtReady(x,z){
+ if(!heights)buildHeights()
+ return heightAt(x,z)
+}
+sunButton.onclick=()=>sunMode?switchLand(false):enterSun()
+// The full-day map takes a second or more, so show a note before starting it.
+function refreshSun(){
+ if(!heatInput.checked||heatDate===dateInput.value)return updateSun()
+ sunText.textContent='逐點計算中…'
+ setTimeout(()=>{if(sunMode)updateSun()},40)
+}
+dateInput.onchange=refreshSun
+timeInput.oninput=()=>{
+ stopSun()
+ updateSun()
+}
+heatInput.onchange=()=>{
+ stopSun()
+ refreshSun()
+}
+playButton.onclick=playSun
+for(const b of sunPanel.querySelectorAll('[data-day]'))b.onclick=()=>{
+ dateInput.value=(dateInput.value||today()).slice(0,4)+'-'+b.dataset.day
+ refreshSun()
+}
+function openSun(){
+ if(location.hash==='#sun')enterSun()
+}
+window.addEventListener('hashchange',openSun)
+openSun()

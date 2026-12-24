@@ -314,7 +314,11 @@ function showFacilities(active){
 }
 const landButton=document.querySelector('#land')
 let landMode=false
+let sunMode=false
+let leaveSun=()=>{}
+let pickSun=()=>{}
 function switchLand(active){
+ leaveSun()
  setFacilities(false)
  setUse(false)
  landMode=active
@@ -338,6 +342,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  if(!start||Math.hypot(start[0]-e.clientX,start[1]-e.clientY)>5)return
  const ray=new THREE.Raycaster()
  ray.setFromCamera(new THREE.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
+ if(sunMode)return pickSun(ray)
  const hit=!landMode&&!useMode&&ray.intersectObjects(pickable,false)[0]
  if(hit)return focusProject(hit.object.userData.index)
  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
@@ -360,6 +365,7 @@ function showZone(i){
  list.value=''
  details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+
  '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(area||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
+ lots.filter(([,x,z])=>inside(x,z,points)).map(([name,,,role,copy,link])=>'<p><b class="lotname">'+name+'</b><br>'+role+'。'+copy+' <a target="_blank" rel="noopener" href="'+link+'">來源</a></p>').join('')+
  '<small>分區為都市計畫用途，不代表現況。依 2026 年東區細部計畫公展計畫書，實際以核定圖及使用分區證明為準。邊界為示意。</small><p><a target="_blank" rel="noopener" href="'+planPage(60)+'">分區圖</a>　<a target="_blank" rel="noopener" href="'+planPage(72)+'">管制規定</a></p>'
  details.hidden=false
  details.scrollTop=0
@@ -417,7 +423,7 @@ function render(){
  const distance=camera.position.distanceTo(controls.target)
  const publicPins=amenityLabels.filter(({label,center},i)=>{
   label.hidden=true
-  if(selected>=0||landMode||useMode)return false
+  if(selected>=0||landMode||useMode||sunMode)return false
   if(facilityMode)return i<16||distance<850
   return i<8||distance<500
  })
@@ -446,7 +452,7 @@ function resize(){
  renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()
- if(selected<0 && details.hidden && !facilityMode && !useMode)overview(landMode)
+ if(selected<0 && details.hidden && !facilityMode && !useMode && !sunMode)overview(landMode)
  render()
 }
 controls.addEventListener('change',render)
