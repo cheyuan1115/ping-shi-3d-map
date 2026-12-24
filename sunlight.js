@@ -29,7 +29,7 @@ const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][M
 
 // Building heights on a 2 m grid, used to test whether a point can see the sun.
 const FIELD={x:-900,z:-900,size:900,step:2}
-const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220],anping:[-7640,-20],east:[-2640,-780,1200,4],west:[-7080,-1440,1170,4]}
+const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],anping:[-7640,-20],east:[-2640,-780,1200,4],west:[-7080,-1440,1170,4],north:[-6200,-3240,1500,4]}
 let heights=null
 function buildHeights(){
  const c=document.createElement('canvas')
@@ -112,7 +112,7 @@ const heatInput=sunPanel.querySelector('[type=checkbox]')
 const playButton=sunPanel.querySelector('#sunPlay')
 const sunText=sunPanel.querySelector('output')
 const plainSun={color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
-const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6},east:{x:-2600,z:-740,w:328,h:392,step:12},west:{x:-7020,z:-1380,w:380,h:243,step:12}}
+const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6},east:{x:-2600,z:-740,w:328,h:392,step:12},west:{x:-7020,z:-1380,w:380,h:243,step:12},north:{x:-6140,z:-3180,w:488,h:244,step:12}}
 const HEAT={...heats.pingshi}
 const heatCanvas=document.createElement('canvas')
 heatCanvas.width=HEAT.w

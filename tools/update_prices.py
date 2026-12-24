@@ -27,9 +27,11 @@ JIUFEN = {n: n for n in ('湖映白', '悅讀耶魯', '一字寬', '一字得', 
 JIUFEN |= {'?讀耶魯': '悅讀耶魯', '悦讀耶魯': '悅讀耶魯', '台邦悅河閑': '臺邦悅河閑', '永龍羅馬': '永龍羅馬VA5', '邰欣地堡100期 透天': '邰欣地堡100期', '幸福御守第5期': '幸福御守5期'}
 JIUFEN = {k.upper(): v for k, v in JIUFEN.items()}
 JIUFEN_STREETS = re.compile('九份子|永續.*街|永續路|樂活|生態[一二]?街|宜居')
-# North District, Zhengziliao
-ZHENGZI = {n.upper(): n for n in ('遠雄北府苑', '藏美表參道', '遠雄新源邸', '西門大院', '國泰原美', 'ONE G+', '好意園26期', '富玉聚')}
-ZHENGZI_STREETS = re.compile('文成|文賢[一二三]街|文賢路1122巷|育[德成賢北]|北成路|西門路(4|四)段|和緯路|海安路(3|三)段|中華北路(2|二)段')
+# North District: names must match in full
+NORTH = {n.upper(): n for n in ('遠雄北府苑', '藏美表參道', '遠雄新源邸', '西門大院', '國泰原美', 'ONE G+', '好意園26期', '富玉聚', '允將花園城市', '允將海安', '欣府城-進士樓',
+                                '欣府城-一品樓', '晴川', '佳鋐郡', '華苑舞', '席揚琉白', '富煜拾美', '日東昇成美', '城之樹', '成大之森', '成大市', '建築家Premium7')}
+NORTH |= {'永龍V&A3 成大寶仁': '成大寶仁', '林森苑': '百慶林森苑', '欣府城-君子樓': '欣府城君子樓', '欣府城君子樓': '欣府城君子樓'}
+NORTH_STREETS = re.compile('.')
 # Anping District, around the city hall. One site was sold as 第五大道, then as 市政大道
 ANPING = {n.upper(): n for n in ('愛琴海', '聯上海棠', '水星光', '元翰門', 'UNi PARK', '佳鋐謙邑')}
 ANPING |= {'市政大道': '市政大道（第五大道）', '第五大道': '市政大道（第五大道）'}
@@ -39,7 +41,7 @@ WEST = {n.upper(): n for n in ('世界湖美麗', '遠雄頂美', '湖美頂美'
 WEST |= {'湖美?峰': '湖美画峰', '湖美画峰': '湖美画峰', '純在海安': '純在．海安', '純在．海安': '純在．海安'}
 WEST_STREETS = re.compile('.')
 ANPING_STREETS = re.compile('永華(路(二|2)段|[789七八九]街)|健康(路(三|3)段|[二三]街|新路)|國平[東西南北]?路|郡平路|府平路|育平|建平[七八]街|華平路|平通路|國勝路')
-# Finished communities in Huweiliao, Jiufenzi, Zhengziliao, Anping, the East and West Central Districts, told apart by house number and completion date
+# Finished communities in Huweiliao, Jiufenzi, Anping, the North, East and West Central Districts, told apart by house number and completion date
 with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
     COMMUNITIES = json.load(f)
 # Communities of the wider districts list their house numbers one by one ('doors') instead of a pattern
@@ -49,7 +51,7 @@ for _name, _c in COMMUNITIES.items():
         for _n in _numbers.split():
             DOORS[_street + _n].append(_name)
 PATTERNS = {n: re.compile(c['address']) for n, c in COMMUNITIES.items() if 'address' in c}
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js)
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
@@ -122,7 +124,7 @@ def presale_of(row):
         houses = found and row['建物型態'].startswith('透天') and found + ' 透天'
         return houses if houses in COMMUNITIES else found
     if '南市北區' in row['土地位置建物門牌']:
-        return ZHENGZI.get(name)
+        return NORTH.get(name)
     if '南市安平區' in row['土地位置建物門牌']:
         return ANPING.get(name)
     if '南市中西區' in row['土地位置建物門牌']:
@@ -149,7 +151,7 @@ def relevant(text, kind, source):
         raise SystemExit('Unexpected columns in ' + source)
     for row in reader:
         district = row['鄉鎮市區']
-        streets = {'安南區': JIUFEN_STREETS, '北區': ZHENGZI_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS}.get(district)
+        streets = {'安南區': JIUFEN_STREETS, '北區': NORTH_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS}.get(district)
         if streets:
             # Files before the third quarter of 2021 leave the district out of the address
             if district not in row['土地位置建物門牌']:
@@ -376,7 +378,7 @@ def main():
     if sum(map(len, blocks.values())) < old_blocks * .98:
         raise SystemExit('Block sales dropped; nothing written')
     through = max(r['來源'] for r in rows if 'S' not in r['來源'])
-    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *ZHENGZI.values(), *ANPING.values(), *EAST.values(), *WEST.values()]) if sales[n] or units.get(n)]
+    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *NORTH.values(), *ANPING.values(), *EAST.values(), *WEST.values()]) if sales[n] or units.get(n)]
     dump = lambda table: ',\n'.join(" '%s':%s" % (n, json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if table.get(n))
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
             '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'

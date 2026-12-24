@@ -1,8 +1,9 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
-// streets and ground (east-land.js, west-land.js) are only fetched when the area is opened.
+// streets and ground (east-land.js, west-land.js, north-land.js) are only fetched when the area is opened.
 const wides={
  east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
- west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'}
+ west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
+ north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'}
 }
 for(const [key,wide] of Object.entries(wides)){
  const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(7000,7600),new THREE.MeshBasicMaterial({color:0x203b54}))
