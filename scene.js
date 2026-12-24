@@ -172,6 +172,7 @@ function facade(span,levels,kind){
 }
 const pickable=[]
 const labels=[]
+const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
@@ -183,6 +184,7 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
  document.querySelector('#labels').append(label)
  list.add(new Option(name,i))
  const center=new THREE.Vector3()
+ const before=scene.children.length
  for(const [,x,z,w,d,h,levels] of parts){
   const east=facade(d,levels,i%4)
   const north=facade(w,levels,i%4)
@@ -201,7 +203,8 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
    block(x,0,z+side*(d/2-.5),1.5,h,1.45,roof)
   }
  }
- labels.push({label,center})
+ projectMeshes.push(scene.children.slice(before))
+ labels.push({label,center,group:projectMeshes[i][0]})
 })
 let selected=-1
 function focusProject(i){
@@ -317,6 +320,7 @@ let landMode=false
 let sunMode=false
 let leaveSun=()=>{}
 let pickSun=()=>{}
+let pickExtra=null
 function switchLand(active){
  leaveSun()
  setFacilities(false)
@@ -342,8 +346,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
  if(!start||Math.hypot(start[0]-e.clientX,start[1]-e.clientY)>5)return
  const ray=new THREE.Raycaster()
  ray.setFromCamera(new THREE.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
+ if(pickExtra)return pickExtra(ray)
  if(sunMode)return pickSun(ray)
- const hit=!landMode&&!useMode&&ray.intersectObjects(pickable,false)[0]
+ const hit=!landMode&&!useMode&&ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
  if(hit)return focusProject(hit.object.userData.index)
  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
  const zone=point?zoneAt(point.x,point.z):-1
@@ -423,7 +428,7 @@ function render(){
  const distance=camera.position.distanceTo(controls.target)
  const publicPins=amenityLabels.filter(({label,center},i)=>{
   label.hidden=true
-  if(selected>=0||landMode||useMode||sunMode)return false
+  if(selected>=0||landMode||useMode||sunMode||pickExtra)return false
   if(facilityMode)return i<16||distance<850
   return i<8||distance<500
  })
@@ -452,7 +457,7 @@ function resize(){
  renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()
- if(selected<0 && details.hidden && !facilityMode && !useMode && !sunMode)overview(landMode)
+ if(selected<0 && details.hidden && !facilityMode && !useMode && !sunMode && !pickExtra)overview(landMode)
  render()
 }
 controls.addEventListener('change',render)

@@ -38,7 +38,7 @@ function buildHeights(){
  g.fillRect(0,0,c.width,c.height)
  g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
  const shapes=district.buildings.map(([h,points])=>[h,points])
- for(const p of projects)for(const [,x,z,w,d,h] of p[4])shapes.push([h,[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]])
+ for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible)for(const [,x,z,w,d,h] of p[4])shapes.push([h,[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]])
  shapes.sort((a,b)=>a[0]-b[0])
  for(const [h,points] of shapes){
   g.fillStyle='rgb('+Math.min(255,Math.round(h*2))+',0,0)'
@@ -80,7 +80,7 @@ function clear(origin,sun){
  if(!blockers){
   blockers=[]
   scene.updateMatrixWorld(true)
-  scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow)blockers.push(o)})
+  scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow&&o.visible)blockers.push(o)})
  }
  caster.set(origin,new THREE.Vector3(sun.x,sun.y,sun.z).normalize())
  return !caster.intersectObjects(blockers,false).length
@@ -130,7 +130,9 @@ function heatColor(v){
 const FACES=[[1,0],[-1,0],[0,1],[0,-1]]
 const skins=[]
 function buildSkins(){
- for(const p of projects)for(const [,x,z,w,d,h,levels] of p[4]){
+ for(const [index,p] of projects.entries())for(const part of p[4]){
+  const [,x,z,w,d,h,levels]=part
+  const from=skins.length
   for(const [nx,nz] of FACES){
    const span=nx?d:w
    addSkin(Math.max(2,Math.round(span/4)),levels,span,h,(u,v)=>[x+nx*w/2+(nx?0:nz*(u-.5)*w),v*h,z+nz*d/2+(nx?-nx*(u-.5)*d:0)],[nx,0,nz],
@@ -143,6 +145,7 @@ function buildSkins(){
    mesh.position.set(x,h+.15,z)
    mesh.rotation.x=-Math.PI/2
   })
+  for(const skin of skins.slice(from))Object.assign(skin,{index,part})
  }
 }
 function addSkin(cols,rows,width,height,point,normal,place){
@@ -170,6 +173,7 @@ function skinHours(skin,i,j,steps){
 function drawSkins(steps){
  if(!skins.length)buildSkins()
  for(const skin of skins){
+  if(!projectMeshes[skin.index][0].visible)continue
   const g=skin.canvas.getContext('2d'),image=g.createImageData(skin.cols,skin.rows)
   for(let j=0;j<skin.rows;j++)for(let i=0;i<skin.cols;i++)image.data.set([...heatColor(skinHours(skin,i,j,steps)/10),255],((skin.rows-1-j)*skin.cols+i)*4)
   g.putImageData(image,0,0)
@@ -209,7 +213,7 @@ function updateSun(){
  shade.visible=!heatInput.checked
  heat.visible=heatInput.checked
  if(heatInput.checked)drawHeat(date)
- for(const skin of skins)skin.mesh.visible=heatInput.checked
+ for(const skin of skins)skin.mesh.visible=heatInput.checked&&projectMeshes[skin.index][0].visible
  sunPanel.classList.toggle('heat',heatInput.checked)
  sunText.innerHTML='<b>'+clock(t)+'</b> 太陽在'+bearing(s.azimuth)+'方，高度 '+Math.max(0,s.altitude).toFixed(0)+'°<br>日出 '+clock(rise)+'　日落 '+clock(set)
  for(const b of sunPanel.querySelectorAll('[data-day]'))b.setAttribute('aria-pressed',String(date.slice(5)===b.dataset.day))
@@ -274,7 +278,7 @@ function enterSun(){
  updateSun()
 }
 pickSun=ray=>{
- const hit=ray.intersectObjects(pickable,false)[0]
+ const hit=ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
  let point,normal=null,title,floors=''
  if(hit){
   point=hit.point
@@ -294,7 +298,7 @@ pickSun=ray=>{
  const now=sunHours(point.x,point.y,point.z,normal,date)
  const rows=[['春分','03-20'],['夏至','06-21'],['秋分','09-23'],['冬至','12-22']].map(([name,day])=>'<tr><th>'+name+'</th><td>'+sunHours(point.x,point.y,point.z,normal,year+'-'+day).hours.toFixed(1)+' 小時</td></tr>').join('')
  selected=-1
- details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，且圖上建案全部完工。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意，不能當作選屋或法定日照依據。</small>'
+ details.innerHTML='<button aria-label="關閉">×</button><b>'+title+'</b><p>'+date+' 直接日照 <b>'+now.hours.toFixed(1)+' 小時</b><br>'+(now.spans.map(([a,b])=>clock(a)+' 至 '+clock(b)).join('、')||'整天照不到太陽')+'</p>'+floors+'<table><tr><th>這一點</th><th>四季日照</th></tr>'+rows+'</table><small>假設晴天，以時間軸目前選取的建物計算。建築為簡化量體，未計陽台、樹木與高架橋，棟位多為示意，不能當作選屋或法定日照依據。</small>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
