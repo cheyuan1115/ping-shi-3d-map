@@ -29,7 +29,7 @@ const bearing=a=>['北','東北','東','東南','南','西南','西','西北'][M
 
 // Building heights on a 2 m grid, used to test whether a point can see the sun.
 const FIELD={x:-900,z:-900,size:900,step:2}
-const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220],anping:[-7640,-20],east:[-2640,-780,1200,4]}
+const fields={pingshi:[-900,-900],huwei:[-160,370],jiufen:[-6600,-3740],zhengzi:[-4390,-3220],anping:[-7640,-20],east:[-2640,-780,1200,4],west:[-7080,-1440,1170,4]}
 let heights=null
 function buildHeights(){
  const c=document.createElement('canvas')
@@ -38,8 +38,8 @@ function buildHeights(){
  g.fillStyle='#000'
  g.fillRect(0,0,c.width,c.height)
  g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
- const shapes=area==='east'?eastShapes():[...district.buildings,...greyBuildings]
- for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible&&(i<areaStart.barclay.projects||area==='east'))for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
+ const shapes=isWide(area)?wideShapes():[...district.buildings,...greyBuildings]
+ for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible&&(i<areaStart.barclay.projects||projectArea(i)===area))for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
  shapes.sort((a,b)=>a[0]-b[0])
  for(const [h,points] of shapes){
   g.fillStyle='rgb('+Math.min(255,Math.round(h*2))+',0,0)'
@@ -82,7 +82,7 @@ function clear(origin,sun){
   blockers=[]
   scene.updateMatrixWorld(true)
   scene.traverseVisible(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.castShadow&&!o.userData.joined)blockers.push(o)})
-  if(area==='east')blockers.push(...targets().filter(m=>!m.parent))
+  if(isWide(area))blockers.push(...targets().filter(m=>!m.parent))
  }
  caster.set(origin,new THREE.Vector3(sun.x,sun.y,sun.z).normalize())
  return !caster.intersectObjects(blockers,false).length
@@ -112,7 +112,7 @@ const heatInput=sunPanel.querySelector('[type=checkbox]')
 const playButton=sunPanel.querySelector('#sunPlay')
 const sunText=sunPanel.querySelector('output')
 const plainSun={color:sun.color.clone(),intensity:sun.intensity,opacity:shade.material.opacity}
-const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6},east:{x:-2600,z:-740,w:328,h:392,step:12}}
+const heats={pingshi:{x:-300,z:-380,w:180,h:215,step:4},huwei:{x:190,z:440,w:180,h:280,step:6},jiufen:{x:-6400,z:-3560,w:228,h:240,step:6},zhengzi:{x:-4360,z:-2990,w:290,h:226,step:6},anping:{x:-7230,z:280,w:160,h:206,step:6},east:{x:-2600,z:-740,w:328,h:392,step:12},west:{x:-7020,z:-1380,w:380,h:243,step:12}}
 const HEAT={...heats.pingshi}
 const heatCanvas=document.createElement('canvas')
 heatCanvas.width=HEAT.w
@@ -144,7 +144,7 @@ const FACES=[[1,0],[-1,0],[0,1],[0,-1]]
 const skinSets={}
 function skinSet(name){
  if(skinSets[name])return skinSets[name]
- const skins=[],size=name==='east'?8:4,holder=new THREE.Object3D()
+ const skins=[],size=isWide(name)?8:4,holder=new THREE.Object3D()
  projects.forEach((p,index)=>{
   if(projectArea(index)!==name)return
   for(const part of p[4]){
@@ -229,7 +229,7 @@ function skinHours(skin,i,j,steps){
  const [x,y,z]=skin.point((i+.5)/skin.cols,(j+.5)/skin.rows)
  let n=0
  for(const [,s] of steps)if(nx*s.x+ny*s.y+nz*s.z>0&&lit(x+nx*FIELD.step*1.5,y+ny*.6,z+nz*FIELD.step*1.5,s))n++
- return n*(area==='east'?40:20)/60
+ return n*(isWide(area)?40:20)/60
 }
 function drawSkins(steps){
  fillSkins(skin=>projectMeshes[skin.index][0].visible,(skin,i,j)=>heatColor(skinHours(skin,i,j,steps)/10))
@@ -239,7 +239,7 @@ function drawHeat(date){
  if(heatDate===date)return
  heatDate=date
  if(!heights)buildHeights()
- const step=area==='east'?40:20,steps=sunSteps(date,step),g=heatCanvas.getContext('2d'),image=g.createImageData(HEAT.w,HEAT.h)
+ const step=isWide(area)?40:20,steps=sunSteps(date,step),g=heatCanvas.getContext('2d'),image=g.createImageData(HEAT.w,HEAT.h)
  for(let j=0;j<HEAT.h;j++)for(let i=0;i<HEAT.w;i++){
   const x=HEAT.x+(i+.5)*HEAT.step,z=HEAT.z+(j+.5)*HEAT.step
   if(heightAt(x,z)>0)continue

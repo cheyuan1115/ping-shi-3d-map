@@ -1,31 +1,37 @@
-// Drawing of the wider East District. Its towers are joined into a few meshes, and its plain buildings,
-// streets and ground (east-land.js) are only fetched when the area is opened.
-const eastGroup=new THREE.Group()
-eastGroup.visible=false
-scene.add(eastGroup)
-const eastPlain=new THREE.Mesh(new THREE.PlaneGeometry(7000,7600),new THREE.MeshBasicMaterial({color:0x203b54}))
-eastPlain.rotation.x=-Math.PI/2
-eastPlain.position.set(-620,-1,1650)
-eastGroup.add(eastPlain)
+// Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
+// streets and ground (east-land.js, west-land.js) are only fetched when the area is opened.
+const wides={
+ east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
+ west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'}
+}
+for(const [key,wide] of Object.entries(wides)){
+ const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(7000,7600),new THREE.MeshBasicMaterial({color:0x203b54}))
+ plain.rotation.x=-Math.PI/2
+ plain.position.set(x,-1,z)
+ // towers: joined meshes, stale: they no longer fit what is shown, hidden: numbers of the Ping-shi buildings it replaces
+ Object.assign(wide,{group:new THREE.Group(),towers:[],stale:true,state:'',hidden:new Set()})
+ wide.group.visible=false
+ wide.group.add(plain)
+ scene.add(wide.group)
+}
 // Facades repeat one drawn window, so the texture is shared by all buildings of a kind.
-const eastFacades=[0,1,2,3].map(kind=>{
+const wideFacades=[0,1,2,3].map(kind=>{
  const map=facade(3.8,1,kind).map.clone()
  map.repeat.set(1,1)
  map.needsUpdate=true
  return new THREE.MeshLambertMaterial({map})
 })
-let eastTowers=[],eastStale=true
-function dressEast(){
- eastStale=true
- if(area==='east')joinTowers()
+function dressWide(){
+ for(const wide of Object.values(wides))wide.stale=true
+ if(isWide(area))joinTowers(wides[area])
 }
-function joinTowers(){
- eastStale=false
- for(const mesh of eastTowers){
-  eastGroup.remove(mesh)
+function joinTowers(wide){
+ wide.stale=false
+ for(const mesh of wide.towers){
+  wide.group.remove(mesh)
   mesh.geometry.dispose()
  }
- const kinds=[...eastFacades,roof,solid(0x8296a1),solid(0x55876e)]
+ const kinds=[...wideFacades,roof,solid(0x8296a1),solid(0x55876e)]
  const lists=kinds.map(()=>({position:[],normal:[],uv:[],index:[]}))
  const quad=(to,corners,normal,wide,high)=>{
   const n=to.position.length/3
@@ -47,8 +53,8 @@ function joinTowers(){
   }
   quad(lists[top],[at(-1,1,1),at(1,1,1),at(1,-1,1),at(-1,-1,1)],[0,1,0],1,1)
  }
- for(let i=areaStart.barclay.projects;i<projects.length;i++){
-  if(!projectMeshes[i][0].visible)continue
+ for(let i=areaStart[wide.from].projects;i<projects.length;i++){
+  if(wides[projectArea(i)]!==wide||!projectMeshes[i][0].visible)continue
   for(const part of projects[i][4]){
    const [,,,w,d,h,levels]=part
    box(part,i%4,4,0,0,0,w,h,d,levels)
@@ -61,7 +67,7 @@ function joinTowers(){
    }
   }
  }
- eastTowers=lists.map((list,i)=>{
+ wide.towers=lists.map((list,i)=>{
   const geometry=new THREE.BufferGeometry()
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(list.position,3))
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(list.normal,3))
@@ -70,22 +76,23 @@ function joinTowers(){
   const mesh=new THREE.Mesh(geometry,kinds[i])
   mesh.castShadow=mesh.receiveShadow=true
   mesh.userData.joined=true
-  eastGroup.add(mesh)
+  wide.group.add(mesh)
   return mesh
  })
  renderer.shadowMap.needsUpdate=true
 }
 // Plain buildings: walls and a flat roof, one mesh per block as elsewhere
-function raiseBuildings(){
+function raiseBuildings(name){
+ const wide=wides[name]
  const cells=new Map()
- for(const [height,outline,number] of eastLand.buildings){
+ for(const [height,outline,number] of wide.land().buildings){
   let turn=0
   outline.forEach(([x,z],i)=>{
    const [a,b]=outline[(i+1)%outline.length]
    turn+=x*b-a*z
   })
   const points=turn>0?outline:[...outline].reverse()
-  const key=number<0?'cell'+Math.floor(points[0][0]/250)+'/'+Math.floor(points[0][1]/250):'block'+(number+areaStart.east.blocks)
+  const key=number<0?'cell'+Math.floor(points[0][0]/250)+'/'+Math.floor(points[0][1]/250):'block'+(number+areaStart[name].blocks)
   if(!cells.has(key))cells.set(key,{position:[],normal:[]})
   const {position,normal}=cells.get(key)
   points.forEach(([x,z],i)=>{
@@ -103,10 +110,10 @@ function raiseBuildings(){
  }
  for(const [key,cell] of cells){
   const geometry=new THREE.BufferGeometry()
-  for(const name of ['position','normal'])geometry.setAttribute(name,new THREE.Float32BufferAttribute(cell[name],3))
+  for(const kind of ['position','normal'])geometry.setAttribute(kind,new THREE.Float32BufferAttribute(cell[kind],3))
   const own=key.startsWith('block'),mass=new THREE.Mesh(geometry,own?new THREE.MeshLambertMaterial({color:plainColor}):solid(plainColor))
   mass.castShadow=mass.receiveShadow=true
-  eastGroup.add(mass)
+  wide.group.add(mass)
   if(own){
    mass.userData.block=Number(key.slice(5))
    blockMeshes.push(mass)
@@ -114,8 +121,9 @@ function raiseBuildings(){
  }
 }
 // The ground is drawn in four sheets and stays clear outside the district
-function layEast(){
- const xs=eastLand.edge.map(p=>p[0]),zs=eastLand.edge.map(p=>p[1]),x0=Math.min(...xs),z0=Math.min(...zs)
+function layGround(key){
+ const wide=wides[key],land=wide.land()
+ const xs=land.edge.map(p=>p[0]),zs=land.edge.map(p=>p[1]),x0=Math.min(...xs),z0=Math.min(...zs)
  const w=(Math.max(...xs)-x0)/2,h=(Math.max(...zs)-z0)/2,scale=innerWidth<720?1:1.45
  for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]){
   const canvas=document.createElement('canvas'),x=x0+i*w,z=z0+j*h
@@ -124,13 +132,13 @@ function layEast(){
   ctx=canvas.getContext('2d')
   ctx.scale(canvas.width/w,canvas.height/h)
   ctx.translate(-x,-z)
-  path(eastLand.edge)
+  path(land.edge)
   ctx.closePath()
   ctx.clip()
   ctx.fillStyle='#203b54'
   ctx.fillRect(x,z,w,h)
-  drawZones(zones.slice(areaStart.east.zones))
-  for(const points of eastLand.water){
+  drawZones(zones.slice(...spanOf(key,'zones',zones.length)))
+  for(const points of land.water){
    path(points)
    ctx.closePath()
    ctx.fillStyle='#2d7ba3'
@@ -139,8 +147,8 @@ function layEast(){
    ctx.lineWidth=1
    ctx.stroke()
   }
-  drawRoads(eastLand.roads)
-  for(const [name,a,b,angle,size] of eastLand.captions)caption(name,a,b,angle,size)
+  drawRoads(land.roads)
+  for(const [name,a,b,angle,size] of land.captions)caption(name,a,b,angle,size)
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
   map.anisotropy=8
@@ -150,57 +158,66 @@ function layEast(){
   sheet.rotation.x=-Math.PI/2
   sheet.position.set(x+w/2,.25,z+h/2)
   sheet.renderOrder=-1
-  eastGroup.add(sheet)
+  wide.group.add(sheet)
  }
  ctx=firstContext
 }
-const eastShapes=()=>[...district.buildings.filter((b,i)=>!districtHidden.has(i)),...greyBuildings.filter(b=>!fringe.has(b[1])),...(eastState==='ready'?eastLand.buildings:[])]
-const districtHidden=new Set()
-let eastState=''
-function fetchEast(){
- if(eastState)return
- eastState='loading'
- const note=document.querySelector('header small')
+// Everything that can cast shade while the area is open
+function wideShapes(){
+ const wide=wides[area]
+ return [...district.buildings.filter((b,i)=>!wide.hidden.has(i)),...greyBuildings.filter(b=>!fringe[area].has(b[1])),...(wide.state==='ready'?wide.land().buildings:[])]
+}
+function fetchLand(key){
+ const wide=wides[key]
+ if(wide.state)return
+ wide.state='loading'
  const script=document.createElement('script')
- script.src='east-land.js?v=20261228a'
+ const loading=()=>{document.querySelector('#loading').hidden=wides[area]?.state!=='loading'}
+ script.src=wide.file
  script.onerror=()=>{
-  eastState=''
+  wide.state=''
   script.remove()
-  note.textContent='東區街道與建物載入失敗，請再按一次「東區」'
+  loading()
+  document.querySelector('header small').textContent=wide.name+'街道與建物載入失敗，請重新整理網頁'
  }
  script.onload=()=>{
-  raiseBuildings()
-  layEast()
-  parkWater.push(...eastLand.water)
-  zones.slice(areaStart.east.zones).forEach(plantPark)
-  eastGroup.add(growTrees())
+  const land=wide.land()
+  raiseBuildings(key)
+  layGround(key)
+  parkWater.push(...land.water)
+  zones.slice(...spanOf(key,'zones',zones.length)).forEach(plantPark)
+  wide.group.add(growTrees())
   district.buildings.forEach(([,points],i)=>{
-   if(inside(points[0][0],points[0][1],eastLand.edge))districtHidden.add(i)
+   if(inside(points[0][0],points[0][1],land.edge))wide.hidden.add(i)
   })
-  eastState='ready'
+  wide.state='ready'
+  loading()
+  if(area!==key)return
   heights=null
-  blockers=null
   heatDate=''
-  openEast(area==='east')
-  document.querySelector('#loading').hidden=true
-  if(area==='east')refreshMode()
+  openWide()
+  refreshMode()
   if(sunMode)updateSun()
   render()
  }
- document.querySelector('#loading').hidden=false
  document.head.append(script)
+ loading()
 }
-openEast=on=>{
- eastGroup.visible=on
- scene.fog.density=on?.00007:.00026
- shade.scale.setScalar(on?3:1)
- shade.position.y=on?.5:.2
- for(const mesh of fringeMeshes)mesh.visible=!on
- districtMeshes.forEach((mesh,i)=>{mesh.visible=!on||!districtHidden.has(i)})
+openWide=()=>{
+ const now=wides[area]
+ for(const [key,wide] of Object.entries(wides)){
+  wide.group.visible=wide===now
+  for(const mesh of fringeMeshes[key])mesh.visible=wide!==now
+ }
+ scene.fog.density=now?.00007:.00026
+ shade.scale.setScalar(now?3:1)
+ shade.position.y=now?.5:.2
+ districtMeshes.forEach((mesh,i)=>{mesh.visible=!now?.hidden.has(i)})
  blockers=null
- if(!on)return
- if(eastStale)joinTowers()
- fetchEast()
+ document.querySelector('#loading').hidden=now?.state!=='loading'
+ if(!now)return
+ if(now.stale)joinTowers(now)
+ fetchLand(area)
  renderer.shadowMap.needsUpdate=true
 }
-if(area==='east')openEast(true)
+if(isWide(area))openWide()

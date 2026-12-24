@@ -33,18 +33,23 @@ ZHENGZI_STREETS = re.compile('文成|文賢[一二三]街|文賢路1122巷|育[�
 # Anping District, around the city hall. One site was sold as 第五大道, then as 市政大道
 ANPING = {n.upper(): n for n in ('愛琴海', '聯上海棠', '水星光', '元翰門', 'UNi PARK', '佳鋐謙邑')}
 ANPING |= {'市政大道': '市政大道（第五大道）', '第五大道': '市政大道（第五大道）'}
+# West Central District: names must match in full
+WEST = {n.upper(): n for n in ('世界湖美麗', '遠雄頂美', '湖美頂美', '湖美藝朗', '新上佳年華', '湁韻', '青天UI', '青森苑', '湖美帝璟', '艾美御之苑', '三發 DIAMOND ONE',
+                               '百慶擎川', '琉星', '遠雄蘊合')}
+WEST |= {'湖美?峰': '湖美画峰', '湖美画峰': '湖美画峰', '純在海安': '純在．海安', '純在．海安': '純在．海安'}
+WEST_STREETS = re.compile('.')
 ANPING_STREETS = re.compile('永華(路(二|2)段|[789七八九]街)|健康(路(三|3)段|[二三]街|新路)|國平[東西南北]?路|郡平路|府平路|育平|建平[七八]街|華平路|平通路|國勝路')
-# Finished communities in Huweiliao, Jiufenzi, Zhengziliao, Anping and the East District, told apart by house number and completion date
+# Finished communities in Huweiliao, Jiufenzi, Zhengziliao, Anping, the East and West Central Districts, told apart by house number and completion date
 with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
     COMMUNITIES = json.load(f)
-# Communities of the wider East District list their house numbers one by one ('doors') instead of a pattern
+# Communities of the wider districts list their house numbers one by one ('doors') instead of a pattern
 DOORS = collections.defaultdict(list)
 for _name, _c in COMMUNITIES.items():
     for _street, _numbers in _c.get('doors', {}).items():
         for _n in _numbers.split():
             DOORS[_street + _n].append(_name)
 PATTERNS = {n: re.compile(c['address']) for n, c in COMMUNITIES.items() if 'address' in c}
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js)
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
@@ -57,9 +62,9 @@ DIGITS = '零一二三四五六七八九'
 
 def short_address(text):
     text = text.translate(NARROW).replace(' ', '')
-    if re.match('[臺台]南市(北|安平)區', text):
+    if re.match('[臺台]南市(北|安平|中西)區', text):
         # Village and neighbourhood are dropped, and the section number is written out
-        text = re.sub('^[^路街巷段號]{1,3}里(?:[0-9一二三四五六七八九十]+鄰)?', '', re.sub('^[臺台]南市(?:(?:北區)+|(?:安平區)+)', '', text))
+        text = re.sub('^[^路街巷段號]{1,3}里(?:[0-9一二三四五六七八九十]+鄰)?', '', re.sub('^[臺台]南市(?:(?:北區)+|(?:安平區)+|(?:中西區)+)', '', text))
         # A private-use character stands for 建 in some rows
         text = text.replace('\ued4c平', '建平')
         text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)
@@ -91,7 +96,7 @@ def unit_of(row):
     text = row['土地位置建物門牌'].translate(NARROW).replace(' ', '')
     rest = re.sub(r'^.*?號', '', text)
     if not rest:
-        return re.sub(r'^臺南市(東|安南|北|安平)區', '', text)
+        return re.sub(r'^臺南市(東|安南|北|安平|中西)區', '', text)
     return numerals(rest)
 
 
@@ -120,6 +125,8 @@ def presale_of(row):
         return ZHENGZI.get(name)
     if '南市安平區' in row['土地位置建物門牌']:
         return ANPING.get(name)
+    if '南市中西區' in row['土地位置建物門牌']:
+        return WEST.get(name)
     return EAST.get(name) or next((v for k, v in PRESALE.items() if k in name), None)
 
 
@@ -142,7 +149,7 @@ def relevant(text, kind, source):
         raise SystemExit('Unexpected columns in ' + source)
     for row in reader:
         district = row['鄉鎮市區']
-        streets = {'安南區': JIUFEN_STREETS, '北區': ZHENGZI_STREETS, '安平區': ANPING_STREETS}.get(district)
+        streets = {'安南區': JIUFEN_STREETS, '北區': ZHENGZI_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS}.get(district)
         if streets:
             # Files before the third quarter of 2021 leave the district out of the address
             if district not in row['土地位置建物門牌']:
@@ -342,7 +349,7 @@ def build_blocks(rows):
         reason = ('特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註']) else '資料不全' if area <= 0
                   else '非整戶' if kind == '透天' and (total < 500 or area < 15) else '')
         built = row['建築完成年月'].zfill(7)[:3]
-        table[block].append([re.sub('^臺南市?(東|安南|北|安平)區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
+        table[block].append([re.sub('^臺南市?(東|安南|北|安平|中西)區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
                              int(date[:3]) * 100 + 191100 + int(date[3:5]), round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1),
                              round(area, 1), round(number(row, '土地移轉總面積平方公尺') / 3.305785, 1), total,
                              int(built) + 1911 if built.isdigit() and int(built) else 0, reason])
@@ -369,7 +376,7 @@ def main():
     if sum(map(len, blocks.values())) < old_blocks * .98:
         raise SystemExit('Block sales dropped; nothing written')
     through = max(r['來源'] for r in rows if 'S' not in r['來源'])
-    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *ZHENGZI.values(), *ANPING.values(), *EAST.values()]) if sales[n] or units.get(n)]
+    order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *ZHENGZI.values(), *ANPING.values(), *EAST.values(), *WEST.values()]) if sales[n] or units.get(n)]
     dump = lambda table: ',\n'.join(" '%s':%s" % (n, json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if table.get(n))
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
             '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'
