@@ -170,23 +170,51 @@ for(const [height,points] of district.buildings){
  mass.castShadow=mass.receiveShadow=true
  scene.add(mass)
 }
-// Neighbouring outlines are joined in 120 m cells to keep the number of meshes low.
+// Outlines of one residential block form one mesh, so the price view can colour it. Others are joined in 120 m cells.
+const blockMeshes=[]
+const plainColor=0x5b7d9b
 const cells=new Map()
-for(const [height,points] of huwei.buildings){
- const key=Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
+for(const [height,points,block] of huwei.buildings){
+ const key=block>=0?'block'+block:Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
  const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:height,bevelEnabled:false})
  geometry.rotateX(-Math.PI/2)
  if(!cells.has(key))cells.set(key,{position:[],normal:[]})
  const flat=geometry.index?geometry.toNonIndexed():geometry,cell=cells.get(key)
  for(const name of ['position','normal'])for(const v of flat.attributes[name].array)cell[name].push(v)
 }
-for(const cell of cells.values()){
+for(const [key,cell] of cells){
  const geometry=new THREE.BufferGeometry()
  for(const name of ['position','normal'])geometry.setAttribute(name,new THREE.Float32BufferAttribute(cell[name],3))
- const mass=new THREE.Mesh(geometry,solid(0x5b7d9b))
+ const mass=new THREE.Mesh(geometry,key.startsWith('block')?new THREE.MeshLambertMaterial({color:plainColor}):solid(plainColor))
  mass.castShadow=mass.receiveShadow=true
  scene.add(mass)
+ if(key.startsWith('block')){
+  mass.userData.block=Number(key.slice(5))
+  blockMeshes.push(mass)
+ }
 }
+// Trees on a jittered 11 m grid inside the parks of the second area
+const parkTrees=[]
+zones.slice(areaStart.zones).forEach(([,use,,,points])=>{
+ if(use!=='park')return
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+ for(let x=Math.min(...xs)+4;x<Math.max(...xs);x+=11)for(let z=Math.min(...zs)+4;z<Math.max(...zs);z+=11){
+  const a=x+Math.sin(x*12.9+z*78.2)*4,b=z+Math.sin(x*39.3+z*11.1)*4
+  if([[4,0],[-4,0],[0,4],[0,-4]].every(([i,j])=>inside(a+i,b+j,points)))parkTrees.push([a,b])
+ }
+})
+const grove=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),parkTrees.length)
+const spot=new THREE.Object3D()
+parkTrees.forEach(([x,z],i)=>{
+ const r=2.2+Math.abs(Math.sin(i*32))*2
+ spot.scale.set(r,r*1.4,r)
+ spot.position.set(x,r,z)
+ spot.updateMatrix()
+ grove.setColorAt(i,new THREE.Color([0x3fae6b,0x2f9459,0x63bd6a,0x86c46a][i%4]))
+ grove.setMatrixAt(i,spot.matrix)
+})
+grove.castShadow=true
+scene.add(grove)
 const trees=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),420)
 const dummy=new THREE.Object3D()
 let treeCount=0
@@ -354,14 +382,26 @@ list.onchange=()=>{
 const facilityButton=document.querySelector('#amenities')
 const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
+const ownFacilities=facilities.length
+facilities.push(...huweiFacilities)
+const facilityGroups=['平實園區','虎尾寮'].map(name=>{
+ const group=document.createElement('optgroup')
+ group.label=name
+ facilityList.append(group)
+ return group
+})
 const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
  const label=document.createElement('button')
  label.className='label facility'+([5,7,8,11].includes(i)?' planning':'')
  label.textContent=name
  container.append(label)
- facilityList.add(new Option(name,i))
+ facilityGroups[i<ownFacilities?0:1].append(new Option(name,i))
  label.onclick=()=>{
   selected=-1
+  if(area!==(i<ownFacilities?'pingshi':'huwei')){
+   openArea(i<ownFacilities?'pingshi':'huwei')
+   showFacilities(true)
+  }
   facilityList.selectedIndex=i+1
   const range=innerWidth<720?135:105
   controls.target.set(x,height*.4,z)
@@ -373,7 +413,7 @@ const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
   controls.update()
   render()
  }
- return {label,center:new THREE.Vector3(x,height,z)}
+ return {label,area:i<ownFacilities?'pingshi':'huwei',center:new THREE.Vector3(x,height,z)}
 })
 facilityList.onchange=()=>{
  const item=amenityLabels[facilityList.selectedIndex-1]
@@ -392,9 +432,16 @@ function showFacilities(active){
  if(!active)return
  setFacilities(true)
  document.querySelector('header small').textContent='點選設施看近景 · 用地邊界示意'
- controls.target.set(25,0,63)
- const distance=Math.max(1430,865/camera.aspect)
- camera.position.set(25,distance*.96,63+distance*.28)
+ if(area==='huwei'){
+  const distance=Math.max(2250,1700/camera.aspect)
+  controls.maxDistance=distance*1.4
+  controls.target.set(740,0,1270)
+  camera.position.set(740,distance*.9,1270+distance*.36)
+ }else{
+  controls.target.set(25,0,63)
+  const distance=Math.max(1430,865/camera.aspect)
+  camera.position.set(25,distance*.96,63+distance*.28)
+ }
  controls.update()
  render()
 }
@@ -411,7 +458,7 @@ function setArea(next){
  area=next
  document.querySelector('header b').textContent=areas[area].title
  for(const b of document.querySelectorAll('[data-area]'))b.setAttribute('aria-pressed',String(b.dataset.area===area))
- for(const id of ['amenities','land','blue','green'])document.getElementById(id).hidden=area!=='pingshi'
+ for(const id of ['land','blue','green'])document.getElementById(id).hidden=area!=='pingshi'
  shade.position.x=areas[area].aim[0]
  shade.position.z=areas[area].aim[1]
  plainLight()
@@ -454,7 +501,9 @@ renderer.domElement.addEventListener('pointerup',e=>{
  const hit=!landMode&&!useMode&&ray.intersectObjects(pickable.filter(m=>m.visible),false)[0]
  if(hit)return focusProject(hit.object.userData.index)
  const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
- const zone=point?zoneAt(point.x,point.z):-1
+ // A grey building belongs to its block even when the ground behind it is another one.
+ const mass=ray.intersectObjects(blockMeshes,false)[0]
+ const zone=mass?areaStart.zones+mass.object.userData.block:point?zoneAt(point.x,point.z):-1
  if(zone>=0){
   setArea(zoneRegion(zone))
   showZone(zone)
@@ -551,7 +600,11 @@ function render(){
  const distance=camera.position.distanceTo(controls.target)
  const publicPins=amenityLabels.filter(({label,center},i)=>{
   label.hidden=true
-  if(area!=='pingshi'||selected>=0||landMode||useMode||sunMode||pickExtra)return false
+  if(!here(amenityLabels[i])||selected>=0||landMode||useMode||sunMode||pickExtra)return false
+  if(i>=ownFacilities){
+   const bike=label.textContent.startsWith('單車')
+   return facilityMode?!bike||distance<1300:!bike&&distance<900
+  }
   if(facilityMode)return i<16||distance<850
   return i<8||distance<500
  })

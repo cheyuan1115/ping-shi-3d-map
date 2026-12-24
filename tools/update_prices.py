@@ -17,9 +17,13 @@ PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實
 # Finished communities in Huweiliao, told apart by house number and completion date
 with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
     COMMUNITIES = json.load(f)
+# House number -> residential block of the Huweiliao zones, by position in huwei.js
+with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
+    BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
 FIELDS = ['來源', '檔別', '交易標的', '土地位置建物門牌', '土地移轉總面積平方公尺', '交易年月日', '移轉層次', '總樓層數', '建築完成年月',
-          '建物移轉總面積平方公尺', '總價元', '單價元平方公尺', '車位移轉總面積平方公尺', '備註', '編號', '建案名稱', '棟及號', '解約情形']
+          '建物移轉總面積平方公尺', '總價元', '單價元平方公尺', '車位移轉總面積平方公尺', '備註', '編號', '建案名稱', '棟及號', '解約情形',
+          '建物型態', '建物現況格局-房', '建物現況格局-廳', '建物現況格局-衛', '車位總價元']
 PLACE = re.compile('平實|後甲三街')
 DIGITS = '零一二三四五六七八九'
 
@@ -36,6 +40,26 @@ def community_of(row):
     address = short_address(row['土地位置建物門牌'])
     return next((name for name, c in COMMUNITIES.items()
                  if row['建築完成年月'].zfill(7) == c['done'] and re.fullmatch(c['address'], address)), None)
+
+
+def block_of(row):
+    address = short_address(row['土地位置建物門牌'])
+    return BLOCKS.get(address, BLOCKS.get(re.sub(r'-\d+$', '', address)))
+
+
+def unit_of(row):
+    if row['棟及號']:
+        return row['棟及號']
+    text = row['土地位置建物門牌'].translate(NARROW).replace(' ', '')
+    rest = re.sub(r'^.*?號', '', text)
+    if not rest:
+        return re.sub(r'^臺南市東區', '', text)
+    return re.sub('[%s十]+' % DIGITS, lambda m: str(floor_number(m[0]) or m[0]), rest)
+
+
+def rooms_of(row):
+    counts = [row['建物現況格局-' + k] or '0' for k in '房廳衛']
+    return ''.join(n + k for n, k in zip(counts, '房廳衛') if n != '0')
 
 
 def presale_of(row):
@@ -63,7 +87,7 @@ def relevant(text, kind, source):
     for row in reader:
         if row['鄉鎮市區'] != '東區':
             continue
-        if PLACE.search(row['土地位置建物門牌']) or presale_of(row) or kind == 'a' and community_of(row):
+        if PLACE.search(row['土地位置建物門牌']) or presale_of(row) or kind == 'a' and (community_of(row) or block_of(row) is not None):
             yield {f: (row.get(f) or '').strip() for f in FIELDS} | {'來源': source, '檔別': kind}
 
 
@@ -168,15 +192,16 @@ def build(rows):
         total = round(int(row['總價元']) / 1e4)
         house = COMMUNITIES.get(name, {}).get('house')
         floor = 0 if house else floor_number(row['移轉層次'])
+        extra = [unit_of(row), rooms_of(row), round(number(row, '車位總價元') / 1e4)]
         reason = ('解約' if row['解約情形'] else '特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註'])
                   else '資料不全' if floor is None or price <= 0 or area <= 0 else '非整戶' if house and total < 1000 else '一樓或店面' if floor == 1 or building == 'S' else '')
         if reason != '解約':
             units[name].append(unit)
         if reason:
             label = '、'.join(str(floor_number(x) or x) for x in re.split('[,，、]', row['移轉層次']) if x) or '－'
-            aside[name].append([building, label, month, price, area, total, reason])
+            aside[name].append([building, label, month, price, area, total, reason, *extra])
         else:
-            sales[name].append([building, floor, month, price, area, total])
+            sales[name].append([building, floor, month, price, area, total, '', *extra])
 
     finished = collections.defaultdict(list)
     for row in rows:
@@ -194,7 +219,7 @@ def build(rows):
         add(STAR, row, '', row['土地位置建物門牌'])
     for row in rows:
         if row['檔別'] == 'a':
-            if not is_star(row) and not community_of(row):
+            if not is_star(row) and not community_of(row) and block_of(row) is None:
                 other['成屋 ' + re.sub('號.*', '號', row['土地位置建物門牌'])] += 1
             continue
         name = presale_of(row)
@@ -222,10 +247,37 @@ def build(rows):
     return sales, aside, {k: len(set(v)) for k, v in units.items()}, other
 
 
+def build_blocks(rows):
+    table = collections.defaultdict(list)
+    seen = set()
+    for row in rows:
+        if row['檔別'] != 'a' or '建物' not in row['交易標的'] or not row['編號'] or row['編號'] in seen:
+            continue
+        block = block_of(row)
+        if block is None:
+            continue
+        seen.add(row['編號'])
+        date = row['交易年月日'].zfill(7)
+        area = (number(row, '建物移轉總面積平方公尺') - number(row, '車位移轉總面積平方公尺')) / 3.305785
+        total = round(int(row['總價元']) / 1e4)
+        kind = row['建物型態'].split('(')[0].replace('透天厝', '透天')
+        reason = ('特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註']) else '資料不全' if area <= 0
+                  else '非整戶' if kind == '透天' and (total < 500 or area < 15) else '')
+        built = row['建築完成年月'].zfill(7)[:3]
+        table[block].append([re.sub('^臺南市?東區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
+                             int(date[:3]) * 100 + 191100 + int(date[3:5]), round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1),
+                             round(area, 1), round(number(row, '土地移轉總面積平方公尺') / 3.305785, 1), total,
+                             int(built) + 1911 if built.isdigit() and int(built) else 0, reason])
+    for found in table.values():
+        found.sort(key=lambda r: r[2])
+    return table
+
+
 def main():
     rows = []
     with open(STORE, encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))
+    old_rows = list(rows)
     old = build(rows)
     if '--offline' not in sys.argv:
         rows = update_store(rows)
@@ -235,17 +287,24 @@ def main():
         after = len(sales[name]) + len(aside[name])
         if after < before * .98:
             raise SystemExit('%s dropped from %d to %d rows; nothing written' % (name, before, after))
+    old_blocks, blocks = sum(map(len, build_blocks(list(old_rows)).values())), build_blocks(rows)
+    if sum(map(len, blocks.values())) < old_blocks * .98:
+        raise SystemExit('Block sales dropped; nothing written')
     through = max(r['來源'] for r in rows if 'S' not in r['來源'])
     order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES]) if sales[n]]
     dump = lambda table: ',\n'.join(" '%s':%s" % (n, json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if n in table)
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
             '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'
+            '// Then: reason when set aside, unit, rooms, parking price (10,000 TWD, 0 when not split out).\n'
             "const salesThrough='%s/%s/%s'\n" % (through[:4], through[4:6], through[6:]) +
             'const sales={\n' + dump(sales) + '\n}\n'
             '// Rows left out of the medians, with the reason in the last column. Floors are text.\n'
             'const setAside={\n' + dump(aside) + '\n}\n'
             '// Distinct units with a contract that was not cancelled\n'
-            'const registered={\n' + dump(units) + '\n}\n')
+            'const registered={\n' + dump(units) + '\n}\n'
+            '// Completed homes sold in each Huweiliao block since 2021. Row: address, type, year and month, price per ping, floor area (ping),\n'
+            '// land (ping), total (10,000 TWD), year built, reason when left out of the medians.\n'
+            'const blockSales={\n' + ',\n'.join(' %d:%s' % (i, json.dumps(blocks[i], ensure_ascii=False, separators=(',', ':'))) for i in sorted(blocks)) + '\n}\n')
     with open(STORE, 'w', encoding='utf-8', newline='') as f:
         writer = csv.DictWriter(f, FIELDS, lineterminator='\n')
         writer.writeheader()
@@ -255,12 +314,13 @@ def main():
     index = os.path.join(ROOT, 'index.html')
     with open(index, encoding='utf-8', newline='') as f:
         page = f.read()
-    page, count = re.subn(r'prices\.js(\?v=\w+)?"', 'prices.js?v=%s-%d"' % (through, sum(map(len, sales.values()))), re.sub(r'prices\.js\?v=[\w-]+"', 'prices.js"', page))
+    page, count = re.subn(r'prices\.js(\?v=\w+)?"', 'prices.js?v=%s-%d"' % (through, sum(map(len, sales.values())) + sum(map(len, blocks.values()))), re.sub(r'prices\.js\?v=[\w-]+"', 'prices.js"', page))
     if count != 1:
         raise SystemExit('prices.js is not linked once in index.html')
     with open(index, 'w', encoding='utf-8', newline='') as f:
         f.write(page)
     lines = ['登記資料至 ' + through] + ['%s：%d 筆，中位數 %.1f 萬元／坪，登錄 %d 戶' % (n, len(sales[n]) + len(aside[n]), statistics.median(r[3] for r in sales[n]), units[n]) for n in order]
+    lines.append('虎尾寮街廓成交：%d 筆，%d 個街廓' % (sum(map(len, blocks.values())), len(blocks)))
     lines += ['未對應到地圖：%s（%d 筆）' % item for item in other.most_common()]
     print('\n'.join(lines))
     if os.environ.get('GITHUB_STEP_SUMMARY'):
