@@ -40,6 +40,37 @@ const tenure={
 }
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
+// Homes, shops, source note, and distinct units in the sales register through 2026 Q3
+// (cancelled contracts and repeat sales of one unit are not counted twice).
+const link=(text,url)=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>'
+const planned='都審規劃數，日後可能調整'
+const homes={
+ '國城寳實':[834,0,'媒體報導一、二期合計，另有 238 戶公宅。各來源不一：'+link('591','https://newhouse.591.com.tw/139497/detail')+' 列 1,075 戶住宅、13 間店面，都審為 1,026 戶含公宅',559],
+ '國城都更｜5、6 地號':[392,0,planned+'，店面數未查到'],
+ '達麗 R10':[341,7,planned],
+ '宜居後甲・R10 公宅':[175,0,'社會住宅'],
+ '達麗 R11':[446,13,planned],
+ '平實薈・厚森':[105,2,link('591','https://newhouse.591.com.tw/142243/detail')+'，與都審相符'],
+ '國泰平實':[150,0,planned+'，未分住宅與店面'],
+ '和宜世界巨星':[168,8,'依實價登錄門牌整理',176],
+ '浩瀚無極':[832,53,link('591','https://newhouse.591.com.tw/131601/detail'),82],
+ '平實安居 A':[138,0,'社會住宅'],
+ '平實安居 B':[552,0,'社會住宅'],
+ '平實安居 C':[348,0,'社會住宅'],
+ '平實安居 D':[325,0,'社會住宅'],
+ '艾美新時代':[278,15,link('PTT 建案文','https://www.ptt.cc/bbs/home-sale/M.1726752582.A.C33.html')+'，總數與 591 相符',266],
+ '清景麟夢公園':[274,19,link('591','https://newhouse.591.com.tw/135463/detail'),174],
+ '遠雄｜原國賓廣場':[368,12,planned],
+ '嘉鑲｜平實段 32':[464,14,planned]
+}
+function homeLine(name){
+ const h=homes[name]
+ if(!h)return ''
+ const [units,shops,note,sold]=h,total=units+shops,about=name==='國城寳實'?'約 ':''
+ return '<p><b class="lotname">戶數</b> '+about+units.toLocaleString()+' 戶'+(shops?'，店面 '+shops+' 間':'')+
+ (sold?'<br><b class="lotname">已登錄</b> '+sold+' 戶／共'+(about||' ')+total.toLocaleString()+' 戶（'+about+Math.round(sold/total*100)+'%）<br><span class="meter"><i style="width:'+sold/total*100+'%"></i></span>':'')+
+ '<small>'+note+(sold?'。登錄至 2026 年第 3 季檔案，已扣解約與同戶重複，不等於實際銷售率':'')+'。</small></p>'
+}
 const due=i=>schedule[projects[i][0]]||[null,'尚未查到公開日期']
 const yearInput=document.querySelector('#year')
 const yearText=document.querySelector('#yearText')
@@ -78,7 +109,7 @@ focusProject=i=>{
  baseFocus(i)
  if(i<0)return
  const stats=priceStats(projects[i][0])
- details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
+ details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
 }
 
 // Registered prices
@@ -124,7 +155,7 @@ const month=m=>Math.floor(m/100)+'/'+String(m%100).padStart(2,'0')
 function showPrice(i,part,floor){
  const name=projects[i][0],tower=part?towerOf(name,part):'',s=priceStats(name,tower)
  selected=-1
- let html='<button aria-label="關閉">×</button><b>'+name+(tower?' '+tower+(tower==='公宅'?'':' 棟'):'')+'</b>'+tenureLine(name)
+ let html='<button aria-label="關閉">×</button><b>'+name+(tower?' '+tower+(tower==='公宅'?'':' 棟'):'')+'</b>'+tenureLine(name)+homeLine(name)
  if(!s)html+='<p>官方資料沒有這棟的住宅成交登錄。'+(tenure[name][0]!=='社會住宅'&&part&&part[0]==='公宅'?'社會住宅只租不售。':'')+'</p><p>完工：'+due(i)[1]+'</p>'
  else{
   const top=part?part[6]:Math.max(...projects[i][4].map(p=>p[6])),a=Math.round(top/3),b=Math.round(top*2/3)
