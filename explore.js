@@ -108,11 +108,23 @@ yearInput.oninput=()=>{
 }
 const baseFocus=focusProject
 focusProject=i=>{
+ // In the price view, labels and the project menu open the sales panel.
+ if(tool===tools.price&&i>=0&&projectArea(i)===area){
+  if(!standing(i))setYear(2033)
+  showPrice(i,null,0)
+  return
+ }
  if(i>=0&&!standing(i))setYear(2033)
  baseFocus(i)
  if(i<0)return
  const stats=priceStats(projects[i][0])
- details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats&&houses.has(projects[i][0])?'<br><b class="lotname">實價</b> '+stats.count+' 筆，每戶總價中位數 '+wan(stats.total)+' 萬元':stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>')
+ details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats&&houses.has(projects[i][0])?'<br><b class="lotname">實價</b> '+stats.count+' 筆，每戶總價中位數 '+wan(stats.total)+' 萬元':stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>'+(stats?recentSales(stats):''))
+ const all=details.querySelector('.allsales')
+ if(all)all.onclick=()=>showPrice(i,null,0)
+}
+function recentSales(s){
+ const totals=s.rows.map(r=>r[5])
+ return '<p><b class="lotname">成交總價</b> '+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元（車位計入總價）</p><table><tr><th>最近成交</th><th>樓</th><th>坪</th><th>總價萬</th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+(r[1]||'整戶')+'</td><td>'+r[4]+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table><p><button class="allsales">看全部成交</button></p>'
 }
 
 // Registered prices

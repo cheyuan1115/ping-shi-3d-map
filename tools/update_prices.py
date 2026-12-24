@@ -207,10 +207,12 @@ def build(rows):
         elif not row['解約情形'] and contract(row) in cancelled:
             continue
         elif name in COMMUNITIES:
-            # A presale contract comes back in the completed-home file with the same date and total
+            # A presale contract comes back in the completed-home file. Its date or total may change, for example when parking is added.
+            again = not COMMUNITIES[name].get('house') and any(
+                r['移轉層次'] == row['移轉層次'] and (r['交易年月日'] == row['交易年月日'] or r['總價元'] == row['總價元']) for r in finished[name])
             # Skipped as well once every home has a completed-home record
             homes = {short_address(r['土地位置建物門牌']) for r in finished[name]}
-            if (name, row['交易年月日'], row['總價元']) not in same and len(homes) < COMMUNITIES[name].get('units', 999):
+            if (name, row['交易年月日'], row['總價元']) not in same and not again and len(homes) < COMMUNITIES[name].get('units', 999):
                 add(name, row, '', (row['棟及號'], row['移轉層次']))
         else:
             add(name, row, (row['棟及號'] or '?')[0], (row['棟及號'], row['移轉層次']))
