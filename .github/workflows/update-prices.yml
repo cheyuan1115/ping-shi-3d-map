@@ -15,21 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: python3 tools/update_prices.py
-      # A problem here must not hold back the two detailed areas
-      - run: python3 tools/city.py
-        id: city
-        continue-on-error: true
       - name: Publish changes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git add data/sales.csv prices.js index.html
-          if [ "${{ steps.city.outcome }}" = success ]; then git add -A city data/city; fi
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update registered prices"
           git push
           gh api -X POST "repos/${{ github.repository }}/pages/builds"
-      - if: steps.city.outcome != 'success'
-        run: echo "District sales failed to update" && exit 1

@@ -53,7 +53,7 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 .lotname{font-size:15px;color:#ffe6a9}
 .label.zone{border-bottom-width:3px;border-color:var(--use)}
 @media(max-width:720px){#transit{flex-wrap:wrap;max-width:calc(100vw - 12px)}#transit{max-width:calc(100vw - 12px)}#timeline{font-size:12px;min-height:30px;padding:0 7px}#timeline input{width:88px}#facilityList{top:172px}.tool{left:6px;right:6px;bottom:84px;width:auto;padding:9px}#pricePanel>small{display:none}#pricePanel button{padding:3px 8px;font-size:13px}.tool:not([hidden])~article{bottom:auto;top:172px;max-height:36vh}#sun{left:6px;right:6px;bottom:84px;width:auto;padding:9px}#sun:not([hidden])~article{bottom:auto;top:172px;max-height:34vh}#legend{left:6px;bottom:84px;width:142px;padding:5px;font-size:12px}#legend button{font-size:12px;padding:3px 5px}}
-#areas{display:flex;border:1px solid #b9d0de;border-radius:9px;overflow:hidden}#transit #areas button{border:0;border-radius:0;color:#e8f3fa;text-decoration:none}#areas a{padding:8px 11px;font-size:14px;background:#07192bf5;color:#67e3ca;text-decoration:none;white-space:nowrap}#areas a:hover{background:#19334c}@media(max-width:720px){#areas a{font-size:12px;padding:6px 5px}}#transit #areas button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}
+#areas{display:flex;border:1px solid #b9d0de;border-radius:9px;overflow:hidden}#transit #areas button{border:0;border-radius:0;color:#e8f3fa;text-decoration:none}#transit #areas button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}
 #transit button[hidden],#legend button[hidden]{display:none}#houses{margin-top:12px}.tool{max-height:calc(100vh - 230px);overflow:auto;color-scheme:dark}#houses>b{font-size:15px}
 @media(max-width:720px){.tool{max-height:32vh}}article{color-scheme:dark}article .allsales{float:none}article .dense{font-size:13px}article .dense td:last-child,article .dense td:first-child{white-space:nowrap}article .dense small{margin:0;font-size:11px}
 </style>
@@ -62,7 +62,7 @@ article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.ten
 <select aria-label="建案與車站"><option value="">建案與車站</option></select>
 <div id="compass">▲ N</div>
 <div id="transit">
-<span id="areas" role="group" aria-label="區域"><button data-area="pingshi" aria-pressed="true">平實</button><button data-area="huwei" aria-pressed="false">虎尾寮</button><a href="city.html">東區等四區 ›</a></span>
+<span id="areas" role="group" aria-label="區域"><button data-area="pingshi" aria-pressed="true">平實</button><button data-area="huwei" aria-pressed="false">虎尾寮</button></span>
 <button id="use" aria-pressed="false">土地用途</button><button id="sunlight" aria-pressed="false">日照模擬</button><button id="price" aria-pressed="false">實價登錄</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="blue" aria-pressed="true">藍線 · 高架</button>
 <button id="green" aria-pressed="true">綠線 · 規劃中</button>
 <label id="timeline">完工 <input id="year" type="range" min="2026" max="2033" value="2033" step="1" aria-label="顯示到哪一年的建物"><span id="yearText">全部建案</span></label>
