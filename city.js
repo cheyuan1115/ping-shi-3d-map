@@ -228,7 +228,9 @@ const origins=[
  '預售案，登錄只寫路口、路段或尚未編定的門牌，位置為推估。',
  '案名取自市府公寓大廈管理組織清冊，由程式依門牌、樓層和使照年份配對，少數可能配錯。',
  '市府清冊有報備，但 2021 年起沒有對到成交。',
- '預售案，位置取自本站精細 3D 地圖。']
+ '預售案，位置取自本站精細 3D 地圖。',
+ '預售案，登錄位置不明確。位置改用建案網頁寫的門牌，再查官方門牌座標。',
+ '預售案，登錄位置不明確。位置改用建案網頁寫的路口或地標，和實際基地可能差數十公尺以上。']
 function table(title,rows,key,house){
  const groups=[...new Set(rows.map(key))].filter(Boolean).sort()
  if(!groups.length)return ''
@@ -254,7 +256,7 @@ function open(c){
  }
  if((c.official||[]).length>1||c.official&&c.official[0]!==c.name)html+='<p>市府清冊名稱：'+c.official.map(escape).join('、')+'</p>'
  if(c.permit)html+='<p>使用執照：'+escape(c.permit)+'</p>'
- html+='<p class="note">'+origins[c.source]+'</p>'
+ html+='<p class="note">'+origins[c.source]+(c.link?' <a href="'+escape(c.link)+'" target="_blank" rel="noopener">位置來源</a>':'')+'</p>'
  if(near)html+='<p><a href="'+near+'">這一帶有精細 3D 地圖</a></p>'
  html+='<small>實價登錄資料至 '+dated()+'。大樓坪數與單價已扣車位；總價含車位。</small>'
  card(html)

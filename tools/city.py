@@ -3,7 +3,7 @@
 data/city/raw holds one compressed file of raw rows per release or season, so a new release only adds a file.
 data/city/address.json.gz holds the city's official house-number coordinates in local metres,
 register.json.gz the city's register of building management committees joined to its occupancy permits,
-places.json hand-placed presale projects.
+places.json hand-placed presale projects: [x, z], or [x, z, 查得門牌 or 查得路口, page that states it].
 """
 import collections, csv, datetime, glob, gzip, io, json, math, os, re, statistics, subprocess, sys
 import update_prices as base
@@ -40,7 +40,11 @@ def read_raw():
     for row in rows:
         for field in ('建案名稱', '土地位置建物門牌'):
             if '?' in row[field]:
-                row[field] = row[field].replace('國城?實', '國城寳實').replace('?田', '塩田').replace('?', '□')
+                row[field] = row[field].replace('國城?實', '國城寳實').replace('?田', '塩田')
+                for broken, whole in (('南科?揚', '南科悅揚'), ('良勳森?', '良勳森悅'), ('?讀耶魯', '悅讀耶魯')):
+                    row[field] = row[field].replace(broken, whole)
+                row[field] = row[field].replace('?', '□')
+        row['建案名稱'] = row['建案名稱'].replace('悦讀耶魯', '悅讀耶魯')
     return rows
 
 
@@ -281,11 +285,11 @@ def build(rows, addresses, register=(), places={}):
                 if place:
                     break
             if name in places:
-                place, how = places[name], '人工'
+                place, how = places[name][:2], places[name][2] if len(places[name]) > 2 else '人工'
             house = mode([r['建物型態'][:2] for r in group]) == '透天'
             gone = {(r['移轉層次'], r['棟及號'], r['交易年月日'], r['總價元']) for r in group if r['解約情形']}
             records = sorted((record(r) for r in group if r['解約情形'] or (r['移轉層次'], r['棟及號'], r['交易年月日'], r['總價元']) not in gone), key=lambda r: r[2])
-            entry = [name, {'門牌': 2, '人工': 6, '路口': 3, '路段': 3}.get(how, 0), '預售透天' if house else '預售大樓' if storeys(group[0]) > 10 else '預售華廈',
+            entry = [name, {'門牌': 2, '人工': 6, '查得門牌': 7, '查得路口': 8, '路口': 3, '路段': 3}.get(how, 0), '預售透天' if house else '預售大樓' if storeys(group[0]) > 10 else '預售華廈',
                      round(place[0]) if place else None, round(place[1]) if place else None, mode([storeys(r) for r in group]), 0,
                      len({(r['棟及號'], r['移轉層次']) for r in group if not r['解約情形']}), records, []]
             (communities if place else missing).append(entry)
@@ -293,6 +297,9 @@ def build(rows, addresses, register=(), places={}):
         keys = 'name source kind x z floors year homes sales official households height site permit'.split()
         pack = lambda c, i=None: {k: v for k, v in zip(keys, c) if v or k in ('x', 'z', 'source', 'sales')} | ({'points': points[i]} if len(points.get(i, ())) > 1 else {})
         communities = [pack(c, i) for i, c in enumerate(communities)]
+        for c in communities:
+            if c['source'] in (7, 8):
+                c['link'] = places[c['name']][3]
         missing = [pack(c) for c in missing]
         output[slug] = {'district': district, 'communities': communities, 'unplaced': missing, 'singles': single}
         notes[district] = dict(completed=len(done), notfound=lost, communities=len(communities), named=sum(c['source'] > 0 for c in communities), registered=len(matched), extra=sum(c['source'] == 5 for c in communities),
