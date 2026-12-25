@@ -415,11 +415,15 @@ function enterTool(next){
  refreshMode()
 }
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
-let priceSort='median'
+let priceSort='top'
+// What the price list can be sorted by: title, value of a project
+const highest=(name,column)=>Math.max(...priceStats(name).rows.map(r=>r[column===1?3:5]),...(transfers[name]||[]).map(r=>r[column===1?1:3]))
+const priceSorts={top:['每坪最高價（萬元）',n=>highest(n,1)],median:['每坪中位數（萬元）',n=>priceStats(n).median],dear:['每戶最高總價（萬元）',n=>highest(n,2)],total:['每戶總價中位數（萬元）',n=>priceStats(n).total]}
+const priceText=(kind,name)=>(kind==='top'||kind==='median'?priceSorts[kind][1](name).toFixed(1):wan(priceSorts[kind][1](name)))
 const projectAt=new Map(projects.map((p,i)=>[p[0],i]))
 function addPriceRow(name,place,no){
  const s=priceStats(name),house=houses.has(name),row=document.createElement('button')
- row.innerHTML='<small style="min-width:16px">'+no+'</small><span>'+name+(area==='pingshi'?' '+tenureTag(name):'')+'</span><b>'+(priceSort==='total'?wan(s.total):s.median.toFixed(1))+'</b><small>'+(priceSort==='total'?s.median.toFixed(1)+'／坪':wan(s.total)+' 萬')+'<br>'+s.count+' 筆</small>'
+ row.innerHTML='<small style="min-width:16px">'+no+'</small><span>'+name+(area==='pingshi'?' '+tenureTag(name):'')+'</span><b>'+priceText(priceSort,name)+'</b><small>'+{top:'中位 ',median:'最高 ',dear:'中位 ',total:'最高 '}[priceSort]+priceText({top:'median',median:'top',dear:'total',total:'dear'}[priceSort],name)+'<br>'+s.count+' 筆</small>'
  row.onclick=()=>{
   const i=projectAt.get(name)
   if(!standing(i))setYear(2033)
@@ -431,7 +435,7 @@ function listPrices(){
  const names=Object.keys(sales).filter(name=>shows(projectArea(projectAt.get(name))))
  const flats=document.querySelector('#priceList'),rows=document.querySelector('#houseList')
  flats.textContent=rows.textContent=''
- const byPrice=(a,b)=>priceStats(b)[priceSort]-priceStats(a)[priceSort],what=priceSort==='total'?'每戶總價中位數（萬元）':'每坪中位數（萬元）'
+ const [what,value]=priceSorts[priceSort],byPrice=(a,b)=>value(b)-value(a)
  document.querySelector('#flatTitle').textContent='大樓｜'+what
  document.querySelector('#houseTitle').textContent='透天｜'+what
  listProgress()

@@ -33,7 +33,7 @@ def parse(text, kind, source):
         yield dict(zip(FIELDS, [source, kind, r['鄉鎮市區'], date, KINDS.get(r['建物型態'].split('(')[0], '其他'),
                                 '%.1f' % (float(r['單價元平方公尺'] or 0) * 3.305785 / 1e4),
                                 '%.1f' % ((float(r['建物移轉總面積平方公尺'] or 0) - float(r['車位移轉總面積平方公尺'] or 0)) / 3.305785), str(round(int(r['總價元'] or 0) / 1e4)),
-                                WHOLE.get(name, name.replace('?', '□')), ((r.get('棟及號') or '') + ' ' + (r['移轉層次'] or '')).strip() if kind == 'b' else '', state, r['編號']]))
+                                WHOLE.get(name, name.replace('?', '□')), ((r.get('棟及號') or '') + ' ' + (r['移轉層次'] or '')).strip(), state, r['編號']]))
 
 
 def marker(source):
@@ -102,8 +102,15 @@ def table(rows, through):
     live = [r for r in last if r['狀態'] != '解約' and not (r['檔別'] == 'b' and contract(r) in void) and r['日期'] <= back(through, 0)[:5] + '31']
     middle = lambda v: round(statistics.median(v), 1) if v else 0
     good = lambda part, kind: [r for r in part if r['型態'] == kind and r['狀態'] == '' and float(r['每坪萬元']) > 0 and int(r['總價萬元']) > 0]
-    # Medians: price per ping, total, floor area; then the number of sales behind them
-    line = lambda part: [middle([float(r['每坪萬元']) for r in part]), round(middle([int(r['總價萬元']) for r in part])), middle([float(r['坪數']) for r in part]), len(part)]
+    # The highest prices leave out ground floors, shops, factories and sales of several homes at once
+    def upper(part):
+        size = lambda r: float(r['坪數'])
+        ground = lambda r: re.search('一層|店|見其他登記事項', re.sub('[二三四五六七八九十]+一層', '', r['戶別'])) or len(re.split('[,，、]', r['戶別'])) > 2
+        return [r for r in part if (20 <= size(r) <= 150 if r['型態'] == '透天' else size(r) <= 250 and not ground(r))]
+    # Medians: price per ping, total, floor area; then the number of sales behind them, highest price per ping and highest total
+    line = lambda part: [middle([float(r['每坪萬元']) for r in part]), round(middle([int(r['總價萬元']) for r in part])), middle([float(r['坪數']) for r in part]), len(part), most(part), dear(part)]
+    most = lambda part: max((float(r['每坪萬元']) for r in upper(part)), default=0)
+    dear = lambda part: max((int(r['總價萬元']) for r in upper(part)), default=0)
     drawn = on_map()
     out = {}
     for d in sorted({r['區'] for r in live}):
@@ -121,9 +128,8 @@ def table(rows, through):
             fair = good(part, '透天' if house else '大樓')
             late = [r for r in fair if r['日期'] > year]
             p, q = line(fair), line(late)
-            most = lambda v: max((float(r['每坪萬元']) for r in v), default=0)
             top.append([name, len(part), sum(r['日期'] > year for r in part), p[0], p[1], int(house), int(newest[:3]) * 100 + 191100 + int(newest[3:5]),
-                        p[3], most(fair), q[0], q[1], q[3], most(late), sorted(drawn.get((d, name), []))])
+                        p[3], p[4], q[0], q[1], q[3], q[4], sorted(drawn.get((d, name), [])), p[5], q[5]])
         out[d] = {'pre': len(pre), 'preYear': len(recent), 'projects': len(groups), 'done': len(done),
                   'new': line(good(recent, '大樓')), 'flat': line(good(done, '大樓')), 'house': line(good(done, '透天')),
                   'years': [[y, years[y]] for y in sorted(years)], 'top': top}
@@ -152,8 +158,9 @@ def main():
     with open(os.path.join(base.ROOT, 'rank.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('// Written by tools/rank.py. Do not edit by hand.\n'
                 '// top: project, presales since 2023, in the last year, median price per ping and total, 1 for houses, month of the newest contract,\n'
-                '// sales behind the medians, highest price per ping, then median price, total, sales and highest price in the last year, names on the map\n'
-                '// new, flat, house: median price per ping, total, floor area (ping), number of sales, all in the last year\n'
+                '// sales behind the medians, highest price per ping, then median price, total, sales and highest price in the last year, names on the map,\n'
+                '// highest total, highest total in the last year\n'
+                '// new, flat, house: median price per ping, total, floor area (ping), number of sales, highest price per ping, highest total, all in the last year\n'
                 "const rankThrough='%s'\nconst ranking={\n" % through.strftime('%Y/%m/%d')
                 + ',\n'.join(" '%s':%s" % (d, json.dumps(v, ensure_ascii=False, separators=(',', ':'))) for d, v in data.items()) + '\n}\n')
     index = os.path.join(base.ROOT, 'index.html')
