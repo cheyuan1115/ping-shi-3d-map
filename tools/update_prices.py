@@ -252,8 +252,29 @@ def close(a, b):
     return abs(int(a['交易年月日']) - int(b['交易年月日'])) <= 3 and abs(x - y) <= .06 * y
 
 
+DAY = r'(\d{2,3})\s*[年./]\s*(\d{1,2})\s*[月./]\s*(\d{1,2})\s*日?'
+SUM = r'([\d,]+(?:\.\d+)?)\s*(萬?)'
+# Wordings used when a presale contract changes hands: a date, then the new total
+RESOLD = [re.compile(DAY + x + SUM) for x in (
+    r'(?:轉讓|讓渡|讓與|權利買賣)[^\d。；]{0,24}?(?:價格|金額)[^\d。；變同加減]{0,8}',
+    r'(?:簽立讓渡書)[^\d。；]{0,6}金額[^\d。；變同]{0,8}',
+    r'[^\d]{0,3}(?:讓渡|轉讓)(?:金額|價格)[^\d。；變同]{0,8}')]
+
+
+def resold(row):
+    """Later prices of a presale contract, as filed in the notes: [year and month, total in 10,000 TWD]"""
+    note, first, out = row['備註'].translate(NARROW).replace('：', ':'), int(row['總價元']) / 1e4, set()
+    for form in RESOLD:
+        for y, m, d, amount, unit in form.findall(note):
+            total = float(amount.replace(',', '')) / (1 if unit else 1e4)
+            # Anything far from the first price is a typing error or a part payment
+            if 105 <= int(y) <= 130 and 1 <= int(m) <= 12 and .7 * first <= total <= 2 * first:
+                out.add((int(y) * 100 + 191100 + int(m), round(total)))
+    return sorted(out)
+
+
 def build(rows):
-    sales, aside, units = (collections.defaultdict(list) for _ in range(3))
+    sales, aside, units, later = (collections.defaultdict(list) for _ in range(4))
     other = collections.Counter()
     seen = set()
     rows = [r for r in rows if r['編號'] and '建物' in r['交易標的'] or r['檔別'] == 'b']
@@ -285,6 +306,10 @@ def build(rows):
             aside[name].append([building, label, month, price, area, total, reason, *extra])
         else:
             sales[name].append([building, floor, month, price, area, total, '', *extra])
+            parking, bay = extra[2], number(row, '車位移轉總面積平方公尺')
+            for when, paid in resold(row):
+                # Parking at its first price. No price per ping when parking is not split out.
+                later[name].append([when, round((paid - parking) / area, 1) if parking or not bay else 0, area, paid, total, unit_of(row)])
 
     finished = collections.defaultdict(list)
     for row in rows:
@@ -331,7 +356,9 @@ def build(rows):
     for table in (sales, aside):
         for name in table:
             table[name].sort(key=lambda r: r[2])
-    return sales, aside, {k: len(set(v)) for k, v in units.items()}, other
+    for found in later.values():
+        found.sort()
+    return sales, aside, {k: len(set(v)) for k, v in units.items()}, other, later
 
 
 def build_blocks(rows):
@@ -368,7 +395,7 @@ def main():
     old = build(rows)
     if '--offline' not in sys.argv:
         rows = update_store(rows)
-    sales, aside, units, other = build(rows)
+    sales, aside, units, other, later = build(rows)
     for name in old[2]:
         before = len(old[0][name]) + len(old[1][name])
         after = len(sales[name]) + len(aside[name])
@@ -388,6 +415,8 @@ def main():
             '// Rows left out of the medians, with the reason in the last column. Floors are text.\n'
             'const setAside={\n' + dump(aside) + '\n}\n'
             '// Distinct units with a contract that was not cancelled\n'
+            '// Presale contracts sold on, from the notes: year and month, price per ping with parking at its first price (0 unknown), floor area, total, first total, unit\n'
+            'const transfers={\n' + dump(later) + '\n}\n'
             'const registered={\n' + dump(units) + '\n}\n'
             '// Completed homes sold in each block outside Ping-shi since 2021. Row: address, type, year and month, price per ping, floor area (ping),\n'
             '// land (ping), total (10,000 TWD), year built, reason when left out of the medians.\n'

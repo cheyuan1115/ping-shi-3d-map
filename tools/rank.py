@@ -80,6 +80,19 @@ def update(rows):
     return rows
 
 
+def on_map():
+    """Names on the map of the presale projects, by district and registered name"""
+    out = {}
+    with open(base.STORE, encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            place = re.match('^[臺台]南市(..?區)', r['土地位置建物門牌'])
+            name = (r['建案名稱'] or '').strip()
+            if r['檔別'] == 'b' and place and name and base.presale_of(r):
+                name = WHOLE.get(name, name.replace('?', '□'))
+                out.setdefault((place[1], name), set()).add(base.presale_of(r))
+    return out
+
+
 def table(rows, through):
     year = back(through, 12)
     # The newest file wins when a sale is filed again
@@ -91,6 +104,7 @@ def table(rows, through):
     good = lambda part, kind: [r for r in part if r['型態'] == kind and r['狀態'] == '' and float(r['每坪萬元']) > 0 and int(r['總價萬元']) > 0]
     # Medians: price per ping, total, floor area; then the number of sales behind them
     line = lambda part: [middle([float(r['每坪萬元']) for r in part]), round(middle([int(r['總價萬元']) for r in part])), middle([float(r['坪數']) for r in part]), len(part)]
+    drawn = on_map()
     out = {}
     for d in sorted({r['區'] for r in live}):
         pre = [r for r in live if r['區'] == d and r['檔別'] == 'b']
@@ -104,8 +118,12 @@ def table(rows, through):
         for name, part in sorted(groups.items(), key=lambda t: (-len(t[1]), t[0])):
             newest = max(r['日期'] for r in part)
             house = sum(r['型態'] == '透天' for r in part) * 2 > len(part)
-            p = line(good(part, '透天' if house else '大樓'))
-            top.append([name, len(part), sum(r['日期'] > year for r in part), p[0], p[1], int(house), int(newest[:3]) * 100 + 191100 + int(newest[3:5])])
+            fair = good(part, '透天' if house else '大樓')
+            late = [r for r in fair if r['日期'] > year]
+            p, q = line(fair), line(late)
+            most = lambda v: max((float(r['每坪萬元']) for r in v), default=0)
+            top.append([name, len(part), sum(r['日期'] > year for r in part), p[0], p[1], int(house), int(newest[:3]) * 100 + 191100 + int(newest[3:5]),
+                        p[3], most(fair), q[0], q[1], q[3], most(late), sorted(drawn.get((d, name), []))])
         out[d] = {'pre': len(pre), 'preYear': len(recent), 'projects': len(groups), 'done': len(done),
                   'new': line(good(recent, '大樓')), 'flat': line(good(done, '大樓')), 'house': line(good(done, '透天')),
                   'years': [[y, years[y]] for y in sorted(years)], 'top': top}
@@ -133,7 +151,8 @@ def main():
         writer.writerows(rows)
     with open(os.path.join(base.ROOT, 'rank.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('// Written by tools/rank.py. Do not edit by hand.\n'
-                '// top: project, presales since 2023, in the last year, median price per ping and total, 1 for houses, month of the newest contract\n'
+                '// top: project, presales since 2023, in the last year, median price per ping and total, 1 for houses, month of the newest contract,\n'
+                '// sales behind the medians, highest price per ping, then median price, total, sales and highest price in the last year, names on the map\n'
                 '// new, flat, house: median price per ping, total, floor area (ping), number of sales, all in the last year\n'
                 "const rankThrough='%s'\nconst ranking={\n" % through.strftime('%Y/%m/%d')
                 + ',\n'.join(" '%s':%s" % (d, json.dumps(v, ensure_ascii=False, separators=(',', ':'))) for d, v in data.items()) + '\n}\n')

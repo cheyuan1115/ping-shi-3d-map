@@ -1,5 +1,5 @@
-// Ranking of all Tainan districts. Data: rank.js, written by tools/rank.py.
-// The communities on the map are ranked from prices.js, so a new area joins by its entry in "inside".
+// Ranking of all Tainan: every community in one list, and the districts side by side.
+// Data: rank.js (tools/rank.py) for presales everywhere, prices.js for the communities on the map. A new area joins by its entry in "inside".
 {
  // Each row: price per ping, total, count of sales
  const kinds={
@@ -10,7 +10,7 @@
  }
  const heads=['單價','總價','筆數'],volume=['近 1 年','2023 年起','案數']
  const inside={東區:['east','pingshi','huwei'],安南區:['jiufen'],北區:['north'],安平區:['anping'],中西區:['west']}
- const enough=10,least=3,first=15,pick=document.querySelector('#rankBy'),table=document.querySelector('#rankTable')
+ const enough=10,least=3,first=20,pick=document.querySelector('#rankBy'),table=document.querySelector('#rankTable')
  let by=0
  const cell=text=>String(text).replace(/[&<>]/g,c=>'&#'+c.charCodeAt()+';')
  const unit=v=>v?v.toFixed(1):'－',total=v=>v?v.toLocaleString():'－'
@@ -21,38 +21,97 @@
   const ok=([,r])=>kind==='pre'||r[2]>=enough
   return [all.filter(ok),all.filter(x=>!ok(x))]
  }
- // Communities drawn on the map: price per ping, total, count of sales since 2021
- function mapRank(box,name){
-  const all=projects.map((p,i)=>[p[0],i]).filter(([n,i])=>inside[name].includes(projectArea(i))&&priceStats(n)).map(([n,i])=>[n,i,priceStats(n)])
-  const columns=[['單價',s=>s.median,unit],['總價',s=>s.total,v=>Math.round(v).toLocaleString()],['筆數',s=>s.count,total]]
-  let type=all.some(([n])=>!houses.has(n))?0:1,order=0,open=false
+ const districtOf={}
+ for(const [d,list] of Object.entries(inside))for(const a of list)districtOf[a]=d
+ const middle=v=>{
+  if(!v.length)return 0
+  const a=[...v].sort((x,y)=>x-y),h=a.length>>1
+  return a.length%2?a[h]:(a[h-1]+a[h])/2
+ }
+ const end=Number(rankThrough.slice(0,4))*100+Number(rankThrough.slice(5,7))
+ // Periods: the first month counted
+ const periods=[['2023 年起',202301],['近 1 年',end-99]]
+ // Every community: name, district, house, place in projects (-1 off the map), then per period price per ping, highest, total, count, resold contracts
+ const items=[]
+ projects.forEach(([name],i)=>{
+  const d=districtOf[projectArea(i)]
+  if(!d||!sales[name])return
+  const by=periods.map(([,from])=>{
+   const rows=sales[name].filter(r=>r[2]>=from&&r[3]),later=(transfers[name]||[]).filter(r=>r[0]>=from&&r[1])
+   const top=Math.max(0,...rows.map(r=>r[3])),resold=Math.max(0,...later.map(r=>r[1]))
+   return {price:middle(rows.map(r=>r[3])),most:Math.max(top,resold),passed:resold>top,total:middle(rows.map(r=>r[5])),count:rows.length}
+  })
+  items.push({name,d,house:houses.has(name),i,by})
+ })
+ for(const [d,{top}] of Object.entries(ranking))for(const t of top){
+  if(t[13].some(n=>projectAt.has(n))||t[0]==='未填案名')continue
+  items.push({name:t[0],d,house:!!t[5],i:-1,row:t,by:[{price:t[3],most:t[8],total:t[4],count:t[7]},{price:t[9],most:t[12],total:t[10],count:t[11]}]})
+ }
+ const columns=[['單價','price',unit],['最高','most',unit],['總價','total',v=>total(Math.round(v))],['筆數','count',total]]
+ // One ranking table: all of Tainan, or one district when given
+ function board(box,fixed){
+  let type=0,order=0,period=0,where=fixed||'',shown=first,find=''
+  const pool=()=>items.filter(x=>!where||x.d===where)
+  if(!pool().some(x=>!x.house))type=1
+  box.className='board'
+  box.innerHTML='<div class="kinds"></div>'+(fixed?'':'<div class="kinds"><select aria-label="行政區"><option value="">全台南</option>'+Object.keys(ranking).map(d=>'<option>'+d+'</option>').join('')+'</select><input type="search" placeholder="找案名" aria-label="找案名"></div>')+'<div class="list"></div>'
+  const bar=box.firstChild,list=box.lastChild,area=box.querySelector('select'),search=box.querySelector('input')
   const draw=()=>{
-   const list=all.filter(([n])=>houses.has(n)===(type===1)),ranked=list.filter(([,,s])=>s.count>=least).sort((a,b)=>columns[order][1](b[2])-columns[order][1](a[2])||b[2].count-a[2].count)
-   box.innerHTML='<div class="kinds">'+['大樓','透天'].map((t,i)=>'<button data-type="'+i+'" aria-pressed="'+(i===type)+'">'+t+' '+all.filter(([n])=>houses.has(n)===(i===1)).length+'</button>').join('')+'</div>'+
-    '<table class="dense"><thead><tr><th></th><th>社區</th>'+columns.map(([h],i)=>'<th><button data-c="'+i+'" aria-pressed="'+(i===order)+'">'+h+(i===order?'▼':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
-    ranked.slice(0,open?undefined:first).map(([n,i,s],k)=>'<tr data-i="'+i+'" tabindex="0"><td>'+(k+1)+'</td><td>'+cell(n)+'</td>'+columns.map(([,v,show],c)=>'<td'+(c===order?' class="on"':'')+'>'+show(v(s))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
-    (ranked.length>first?'<button class="go more">'+(open?'只看前 '+first+' 名':'顯示全部 '+ranked.length+' 個')+'</button>':'')+
-    (list.length>ranked.length?'<small>另有 '+(list.length-ranked.length)+' 個成交不足 '+least+' 筆，不列名次。</small>':'')
-   for(const b of box.querySelectorAll('[data-type]'))b.onclick=()=>{
+   const here=pool(),key=columns[order][1],match=here.filter(x=>x.house===(type===1)),ranked=match.filter(x=>x.by[period].count>=least).sort((a,b)=>b.by[period][key]-a.by[period][key]||b.by[period].count-a.by[period].count)
+   const rows=ranked.map((x,k)=>[x,k+1]).filter(([x])=>!find||x.name.toLowerCase().includes(find)),few=find?match.filter(x=>x.by[period].count<least&&x.name.toLowerCase().includes(find)):[]
+   bar.innerHTML=['大樓','透天'].map((t,i)=>'<button data-type="'+i+'" aria-pressed="'+(i===type)+'">'+t+' '+here.filter(x=>x.house===(i===1)).length+'</button>').join('')+'<i></i>'+periods.map(([t],i)=>'<button data-period="'+i+'" aria-pressed="'+(i===period)+'">'+t+'</button>').join('')
+   list.innerHTML='<table class="dense"><thead><tr><th></th><th>建案</th>'+columns.map(([h],i)=>'<th><button data-c="'+i+'" aria-pressed="'+(i===order)+'">'+h+(i===order?'▼':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
+    [...rows.slice(0,shown),...few.map(x=>[x,'－'])].map(([x,no])=>'<tr data-i="'+items.indexOf(x)+'" tabindex="0"><td>'+no+'</td><td>'+cell(x.name)+(x.i>=0?' ◆':'')+(where?'':'<small>'+x.d+'</small>')+'</td>'+columns.map(([,k,show],c)=>'<td'+(c===order?' class="on"':'')+'>'+show(x.by[period][k])+(k==='most'&&x.by[period].passed?'<small>轉讓</small>':'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
+    (rows.length>shown?'<button class="go more">再看 '+Math.min(50,rows.length-shown)+' 個（共 '+rows.length+' 個）</button>':'')+
+    (rows.length||few.length?'':'<p>沒有符合的建案</p>')+
+    '<small>'+(type?'透天單價含土地價值，不能和大樓比。':'')+(match.length>ranked.length?'另有 '+(match.length-ranked.length)+' 個在這段期間成交不足 '+least+' 筆，不列名次。':'')+'</small>'
+   for(const b of bar.querySelectorAll('[data-type]'))b.onclick=()=>{
     type=Number(b.dataset.type)
-    open=false
+    // The price per ping of a house includes its land, so houses start with the total
+    order=type?2:0
+    shown=first
     draw()
    }
-   for(const b of box.querySelectorAll('[data-c]'))b.onclick=()=>{
+   for(const b of bar.querySelectorAll('[data-period]'))b.onclick=()=>{
+    period=Number(b.dataset.period)
+    shown=first
+    draw()
+   }
+   for(const b of list.querySelectorAll('[data-c]'))b.onclick=()=>{
     order=Number(b.dataset.c)
     draw()
    }
-   const more=box.querySelector('.more')
+   const more=list.querySelector('.more')
    if(more)more.onclick=()=>{
-    open=!open
+    shown+=50
     draw()
    }
-   for(const row of box.querySelectorAll('tr[data-i]')){
-    row.onclick=()=>focusProject(Number(row.dataset.i))
+   for(const row of list.querySelectorAll('tr[data-i]')){
+    const x=items[row.dataset.i]
+    row.onclick=()=>x.i>=0?focusProject(x.i):showProject(x)
     row.onkeydown=e=>{if(e.key==='Enter')row.onclick()}
    }
   }
+  if(area)area.onchange=()=>{
+   where=area.value
+   shown=first
+   draw()
+  }
+  if(search)search.oninput=()=>{
+   find=search.value.trim().toLowerCase()
+   draw()
+  }
   draw()
+ }
+ const source='<p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ // A presale project outside the detailed maps
+ function showProject(x){
+  const t=x.row
+  details.innerHTML='<button aria-label="關閉">×</button><b>'+cell(x.name)+'</b><p>'+x.d+'・'+(x.house?'透天':'大樓')+'，這個案子還沒畫進細部地圖</p>'+
+   '<table class="dense"><tr><th>預售登錄</th>'+columns.map(([h])=>'<th>'+h+'</th>').join('')+'</tr>'+periods.map(([label],k)=>'<tr><td>'+label+'</td>'+columns.map(([,key,show])=>'<td>'+show(x.by[k][key])+'</td>').join('')+'</tr>').join('')+'</table>'+
+   '<p>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</p><button class="go">看'+x.d+'排行</button><small>單價為萬元／坪，已扣車位。總價為萬元，含車位。單價和總價是中位數。</small>'+source
+  openDetails()
+  details.querySelector('.go').onclick=()=>showDistrict(x.d)
  }
  function showDistrict(name){
   const d=ranking[name]
@@ -66,33 +125,12 @@
   }
   details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+
    '<table class="dense"><tr><th>近 1 年中位數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th><th>坪數</th><th>筆數</th></tr>'+line('預售大樓','new')+line('成屋大樓','flat')+line('成屋透天','house')+'</table>'+
-   (inside[name]?'<p>已有細部地圖：</p>'+inside[name].map(a=>'<button class="go" data-go="'+a+'">'+areas[a].title.split(' ')[0]+'</button>').join('')+'<p><b style="font-size:15px">地圖社區排行</b><br>預售與成屋都算，2021 年起成交的中位數，點社區看位置</p><div id="mapRank"></div>':'')+
+   (inside[name]?'<p>已有細部地圖：</p>'+inside[name].map(a=>'<button class="go" data-go="'+a+'">'+areas[a].title.split(' ')[0]+'</button>').join(''):'')+
    (d.years.length?'<table class="dense"><tr><th>預售簽約年</th>'+d.years.map(y=>'<th>'+y[0]+'</th>').join('')+'</tr><tr><td>筆數</td>'+d.years.map(y=>'<td>'+y[1].toLocaleString()+'</td>').join('')+'</tr></table>':'')+
-   (d.top.length?'<p><b style="font-size:15px">預售建案排行</b><br>2023 年起 '+d.projects+' 案，點欄位換排序</p><table class="dense" id="projectRank"><thead></thead><tbody></tbody></table>':'')+
-   '<small>單價已扣車位，總價含車位，都是中位數，坪數為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。累計多、近 1 年少，可能是賣完了，也可能是賣不動，登錄資料分不出來。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+   '<p><b style="font-size:15px">建案排行</b><br>點建案看位置或明細，◆ 在細部地圖上</p><div id="mapRank"></div>'+
+   '<small>單價已扣車位，總價含車位，都是中位數，坪數為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。◆ 含預售與成屋成交，其他只有預售。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
   openDetails()
-  if(inside[name])mapRank(details.querySelector('#mapRank'),name)
-  const box=details.querySelector('#projectRank')
-  // Columns: price per ping, total, contracts in the last year, contracts since 2023
-  const columns=[['單價',3],['總價',4],['近1年',2],['累計',1]]
-  let order=3
-  const draw=()=>{
-   box.tHead.innerHTML='<tr><th></th><th>案名</th>'+columns.map(([h,c])=>'<th><button data-c="'+c+'" aria-pressed="'+(c===order)+'">'+h+(c===order?'▼':'')+'</button></th>').join('')+'</tr>'
-   for(const b of box.querySelectorAll('button'))b.onclick=()=>{
-    order=Number(b.dataset.c)
-    draw()
-   }
-   // Prices of houses include the land, so they follow the flats
-   const rows=[...d.top].sort((a,b)=>(order>2?a[5]-b[5]:0)||b[order]-a[order]||b[1]-a[1])
-   let no=0,last=0
-   box.tBodies[0].innerHTML=rows.map(t=>{
-    const head=order>2&&t[5]!==last?'<tr><td colspan="6"><small>透天，單價含土地價值，另外排名</small></td></tr>':''
-    if(head)no=0
-    last=t[5]
-    return head+'<tr><td>'+(t[order]?++no:'－')+'</td><td style="white-space:normal">'+cell(t[0])+(t[5]?'<small>透天</small>':'')+'<small>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</small></td>'+columns.map(([,c])=>'<td'+(c===order?' class="on"':'')+'>'+(c===3?unit(t[3]):c===4?total(t[4]):t[c])+'</td>').join('')+'</tr>'
-   }).join('')
-  }
-  if(box)draw()
+  board(details.querySelector('#mapRank'),name)
   for(const b of details.querySelectorAll('[data-go]'))b.onclick=()=>openArea(b.dataset.go)
  }
  function fill(){
@@ -126,7 +164,17 @@
   render()
  }
  fill()
- tools.rank={button:document.querySelector('#rank'),panel:document.querySelector('#rankPanel'),paint:()=>{},title:'全台南各區排行 · 點行政區看建案'}
+ board(document.querySelector('#cityRank'))
+ document.querySelector('#cityNote').textContent='單價為萬元／坪，已扣車位。總價為萬元，含車位。兩者都是中位數。最高是單筆最高單價，標「轉讓」的是預售屋換約價，取自登錄備註，車位以原價計。◆ 在細部地圖上，含預售與成屋成交；其他建案目前只有預售成交。登記資料至 '+rankThrough+'，每月自動更新 3 次，已扣解約與特殊關係交易。'
+ for(const b of document.querySelectorAll('[data-rank]'))b.onclick=()=>{
+  for(const c of document.querySelectorAll('[data-rank]')){
+   c.setAttribute('aria-pressed',c===b)
+   document.querySelector('#'+c.dataset.rank).hidden=c!==b
+  }
+  details.hidden=true
+  render()
+ }
+ tools.rank={button:document.querySelector('#rank'),panel:document.querySelector('#rankPanel'),paint:()=>{},title:'全台南建案排行 · 點建案看位置'}
  tools.rank.button.onclick=()=>tool===tools.rank?switchLand(false):enterTool(tools.rank)
  if(location.hash==='#rank')openTool()
 }

@@ -124,7 +124,7 @@ focusProject=i=>{
  baseFocus(i)
  if(i<0)return
  const stats=priceStats(projects[i][0])
- details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats&&houses.has(projects[i][0])?'<br><b class="lotname">實價</b> '+stats.count+' 筆，每戶總價中位數 '+wan(stats.total)+' 萬元':stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>'+(stats?recentSales(stats):''))
+ details.querySelector('p').insertAdjacentHTML('afterend',tenureLine(projects[i][0])+homeLine(projects[i][0])+'<p><b class="lotname">完工</b> '+due(i)[1]+(stats&&houses.has(projects[i][0])?'<br><b class="lotname">實價</b> '+stats.count+' 筆，每戶總價中位數 '+wan(stats.total)+' 萬元':stats?'<br><b class="lotname">實價</b> '+stats.count+' 筆，中位數每坪 '+stats.median.toFixed(1)+' 萬元':'')+'</p>'+(stats?recentSales(stats,projects[i][0]):''))
  const all=details.querySelector('.allsales')
  if(all)all.onclick=()=>showPrice(i,null,0)
 }
@@ -188,9 +188,16 @@ function paintBlocks(on){
   if(on)mesh.material.color.setStyle('rgb('+(s?heatColor((s.total-HOUSE[0])/(HOUSE[1]-HOUSE[0])).map(v=>Math.round(v*.85)):[70,84,98]).join(',')+')')
  }
 }
-function recentSales(s){
+// The highest price at which a presale contract was sold on
+function resoldLine(name){
+ const list=(transfers[name]||[]).filter(r=>r[1])
+ if(!list.length)return ''
+ const r=list.reduce((a,b)=>b[1]>a[1]?b:a)
+ return '<p><b class="lotname">預售轉讓</b> '+transfers[name].length+' 筆，最高每坪 '+r[1].toFixed(1)+' 萬元（'+month(r[0])+'，'+r[5]+'，'+r[2]+' 坪，總價 '+r[3].toLocaleString()+' 萬元）</p>'
+}
+function recentSales(s,name){
  const totals=s.rows.map(r=>r[5])
- return '<p><b class="lotname">成交總價</b> '+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元（車位計入總價）</p><table><tr><th>最近成交</th><th>戶別</th><th>坪</th><th>總價萬</th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table><p><button class="allsales">看全部成交</button></p>'
+ return '<p><b class="lotname">成交總價</b> '+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元（車位計入總價）</p>'+resoldLine(name)+'<table><tr><th>最近成交</th><th>戶別</th><th>坪</th><th>總價萬</th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table><p><button class="allsales">看全部成交</button></p>'
 }
 
 // Registered prices
@@ -287,6 +294,8 @@ function showPrice(i,part,floor){
    }
    html+='<table><tr><th>簽約時間</th><th>筆數</th><th>萬元／坪</th></tr>'+part('完工前',r=>r[2]<202401)+part('完工後',r=>r[2]>=202401)+'</table><p>全案 176 戶（含店面）都有成交登錄，共 '+(s.count+setAside[name].length)+' 筆。其中 '+setAside[name].length+' 筆為店面或特殊關係交易，列在清單但不計入中位數。多數成交在 2021 年，全案中位數低於近年行情。</p>'
   }
+  const later=transfers[name]
+  if(later)html+='<p><b class="lotname">預售轉讓價</b></p><table class="dense"><tr><th>轉讓年月</th><th>戶別</th><th>坪</th><th>萬／坪</th><th>總價萬</th><th>原價萬</th></tr>'+[...later].reverse().map(r=>'<tr><td>'+month(r[0])+'</td><td>'+r[5]+'</td><td>'+r[2]+'</td><td>'+(r[1]?r[1].toFixed(1):'－')+'</td><td>'+r[3].toLocaleString()+'</td><td>'+r[4].toLocaleString()+'</td></tr>').join('')+'</table><small>取自實價登錄備註中寫明日期和金額的換約，車位以原價計，不計入中位數。</small>'
   const aside=(setAside[name]||[]).filter(r=>!tower||r[0]===tower)
   const every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
   html+='<details><summary>全部 '+every.length+' 筆成交'+(aside.length?'（* '+aside.length+' 筆未計入中位數）':'')+'</summary><table class="dense"><tr><th>年月</th><th>戶別</th><th>坪</th><th>萬／坪</th><th>總價萬</th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table></details>'
