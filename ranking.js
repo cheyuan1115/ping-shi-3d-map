@@ -47,7 +47,9 @@
   if(t[13].some(n=>projectAt.has(n))||t[0]==='未填案名')continue
   items.push({name:t[0],d,house:!!t[5],i:-1,row:t,by:[{price:t[3],most:t[8],total:t[4],count:t[7]},{price:t[9],most:t[12],total:t[10],count:t[11]}]})
  }
- const columns=[['單價','price',unit],['最高','most',unit],['總價','total',v=>total(Math.round(v))],['筆數','count',total]]
+ const columns=[['最高單價','most',unit],['中位單價','price',unit],['中位總價','total',v=>total(Math.round(v))],['筆數','count',total]]
+ // Names are often typed with a character that sounds the same
+ const plain=t=>t.toLowerCase().replace(/[\s・·.]/g,'').replace(/[盤盘]/g,'磐').replace(/[雲云]/g,'耘').replace(/寶/g,'寳').replace(/台/g,'臺')
  // One ranking table: all of Tainan, or one district when given
  function board(box,fixed){
   let type=0,order=0,period=0,where=fixed||'',shown=first,find=''
@@ -58,9 +60,9 @@
   const bar=box.firstChild,list=box.lastChild,area=box.querySelector('select'),search=box.querySelector('input')
   const draw=()=>{
    const here=pool(),key=columns[order][1],match=here.filter(x=>x.house===(type===1)),ranked=match.filter(x=>x.by[period].count>=least).sort((a,b)=>b.by[period][key]-a.by[period][key]||b.by[period].count-a.by[period].count)
-   const rows=ranked.map((x,k)=>[x,k+1]).filter(([x])=>!find||x.name.toLowerCase().includes(find)),few=find?match.filter(x=>x.by[period].count<least&&x.name.toLowerCase().includes(find)):[]
+   const rows=ranked.map((x,k)=>[x,k+1]).filter(([x])=>!find||plain(x.name).includes(find)),few=find?match.filter(x=>x.by[period].count<least&&plain(x.name).includes(find)):[]
    bar.innerHTML=['大樓','透天'].map((t,i)=>'<button data-type="'+i+'" aria-pressed="'+(i===type)+'">'+t+' '+here.filter(x=>x.house===(i===1)).length+'</button>').join('')+'<i></i>'+periods.map(([t],i)=>'<button data-period="'+i+'" aria-pressed="'+(i===period)+'">'+t+'</button>').join('')
-   list.innerHTML='<table class="dense"><thead><tr><th></th><th>建案</th>'+columns.map(([h],i)=>'<th><button data-c="'+i+'" aria-pressed="'+(i===order)+'">'+h+(i===order?'▼':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
+   list.innerHTML='<table class="dense"><thead><tr><th></th><th>建案</th>'+columns.map(([h],i)=>'<th><button data-c="'+i+'" aria-pressed="'+(i===order)+'">'+h.replace(/^(..)(..)$/,'$1<br>$2')+(i===order?'▼':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
     [...rows.slice(0,shown),...few.map(x=>[x,'－'])].map(([x,no])=>'<tr data-i="'+items.indexOf(x)+'" tabindex="0"><td>'+no+'</td><td>'+cell(x.name)+(x.i>=0?' ◆':'')+(where?'':'<small>'+x.d+'</small>')+'</td>'+columns.map(([,k,show],c)=>'<td'+(c===order?' class="on"':'')+'>'+show(x.by[period][k])+(k==='most'&&x.by[period].passed?'<small>轉讓</small>':'')+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
     (rows.length>shown?'<button class="go more">再看 '+Math.min(50,rows.length-shown)+' 個（共 '+rows.length+' 個）</button>':'')+
     (rows.length||few.length?'':'<p>沒有符合的建案</p>')+
@@ -98,7 +100,7 @@
    draw()
   }
   if(search)search.oninput=()=>{
-   find=search.value.trim().toLowerCase()
+   find=plain(search.value)
    draw()
   }
   draw()
@@ -109,7 +111,7 @@
   const t=x.row
   details.innerHTML='<button aria-label="關閉">×</button><b>'+cell(x.name)+'</b><p>'+x.d+'・'+(x.house?'透天':'大樓')+'，這個案子還沒畫進細部地圖</p>'+
    '<table class="dense"><tr><th>預售登錄</th>'+columns.map(([h])=>'<th>'+h+'</th>').join('')+'</tr>'+periods.map(([label],k)=>'<tr><td>'+label+'</td>'+columns.map(([,key,show])=>'<td>'+show(x.by[k][key])+'</td>').join('')+'</tr>').join('')+'</table>'+
-   '<p>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</p><button class="go">看'+x.d+'排行</button><small>單價為萬元／坪，已扣車位。總價為萬元，含車位。單價和總價是中位數。</small>'+source
+   '<p>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</p><button class="go">看'+x.d+'排行</button><small>單價為萬元／坪，已扣車位。總價為萬元，含車位。中位是排在中間那一戶的價格。</small>'+source
   openDetails()
   details.querySelector('.go').onclick=()=>showDistrict(x.d)
  }
@@ -165,7 +167,7 @@
  }
  fill()
  board(document.querySelector('#cityRank'))
- document.querySelector('#cityNote').textContent='單價為萬元／坪，已扣車位。總價為萬元，含車位。兩者都是中位數。最高是單筆最高單價，標「轉讓」的是預售屋換約價，取自登錄備註，車位以原價計。◆ 在細部地圖上，含預售與成屋成交；其他建案目前只有預售成交。登記資料至 '+rankThrough+'，每月自動更新 3 次，已扣解約與特殊關係交易。'
+ document.querySelector('#cityNote').textContent='單價為萬元／坪，已扣車位。總價為萬元，含車位。中位是排在中間那一戶的價格。最高單價是最貴的那一筆，不含一樓和店面，標「轉讓」的是預售屋換約價，取自登錄備註，車位以原價計。◆ 在細部地圖上，含預售與成屋成交；其他建案目前只有預售成交。登記資料至 '+rankThrough+'，每月自動更新 3 次，已扣解約與特殊關係交易。'
  for(const b of document.querySelectorAll('[data-rank]'))b.onclick=()=>{
   for(const c of document.querySelectorAll('[data-rank]')){
    c.setAttribute('aria-pressed',c===b)
