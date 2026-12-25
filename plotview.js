@@ -23,7 +23,7 @@ let loading=null
 function fetchPlots(){
  loading??=load('plots.js?v='+version).then(()=>{
   ready=1
-  return load('plots-old.js?v=20270115b')
+  return load('plots-old.js?v=20270115c')
  }).then(()=>{ready=2}).catch(error=>{
   loading=null
   throw error
@@ -128,7 +128,7 @@ function paintLand(){
  sheet=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}))
  scene.add(sheet)
 }
-const districtsOf={pingshi:['東區'],huwei:['東區'],east:['東區'],west:['中西區'],north:['北區'],south:['南區'],coast:['安平區'],annan:['安南區'],yongkang:['永康區'],rende:['仁德區'],gueiren:['歸仁區'],shanhua:['善化區'],xinhua:['新化區'],xinshi:['新市區'],anding:['安定區'],madou:['麻豆區'],jiali:['佳里區'],xinying:['新營區'],guanmiao:['關廟區'],xigang:['西港區'],qigu:['七股區']}
+const districtsOf={pingshi:['東區'],huwei:['東區'],east:['東區'],west:['中西區'],north:['北區'],south:['南區'],coast:['安平區'],annan:['安南區'],yongkang:['永康區'],rende:['仁德區'],gueiren:['歸仁區'],shanhua:['善化區'],xinhua:['新化區'],xinshi:['新市區'],anding:['安定區'],madou:['麻豆區'],jiali:['佳里區'],xinying:['新營區'],guanmiao:['關廟區'],xigang:['西港區'],qigu:['七股區'],yanshui:['鹽水區']}
 function list(){
  box.textContent=''
  if(ready<2){
