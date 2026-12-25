@@ -22,13 +22,14 @@ const areas={
  guanmiao:{title:'關廟區 · 建築模型',aim:[10030,4910],reach:9800,far:20000,sun:10500,wide:14700,home:[10030,0,4910],use:[10030,4910,13300],tool:[10030,4910,15680]},
  xigang:{title:'西港區 · 建築模型',aim:[-3060,-13910],reach:6680,far:20000,sun:7150,wide:10010,home:[-3060,0,-13910],use:[-3060,-13910,9060],tool:[-3060,-13910,10680]},
  qigu:{title:'七股區 · 建築模型',aim:[-13320,-14050],reach:11490,far:20000,sun:12310,wide:17230,home:[-13320,0,-14050],use:[-13320,-14050,15590],tool:[-13320,-14050,18380]},
- yanshui:{title:'鹽水區 · 建築模型',aim:[900,-33880],reach:8940,far:20000,sun:9580,wide:13410,home:[900,0,-33880],use:[900,-33880,12130],tool:[900,-33880,14310]}
+ yanshui:{title:'鹽水區 · 建築模型',aim:[900,-33880],reach:8940,far:20000,sun:9580,wide:13410,home:[900,0,-33880],use:[900,-33880,12130],tool:[900,-33880,14310]},
+ liuying:{title:'柳營區 · 建築模型',aim:[11910,-30280],reach:8300,far:20000,sun:8890,wide:12440,home:[11910,0,-30280],use:[11910,-30280,11260],tool:[11910,-30280,13270]}
 }
 let area='pingshi'
 const regionOf=kind=>i=>Object.keys(areaStart).reduce((found,name)=>i>=areaStart[name][kind]?name:found,'pingshi')
 const areaOf=kind=>i=>regionOf(kind)(i).replace('barclay','east').replace('zhengzi','north').replace('anping','coast').replace('jiufen','annan')
 // Whole districts: their plain buildings, streets and ground come from a file of their own (wideview.js)
-const isWide=name=>name==='east'||name==='west'||name==='north'||name==='south'||name==='coast'||name==='annan'||name==='yongkang'||name==='rende'||name==='gueiren'||name==='shanhua'||name==='xinhua'||name==='xinshi'||name==='anding'||name==='madou'||name==='jiali'||name==='xinying'||name==='guanmiao'||name==='xigang'||name==='qigu'||name==='yanshui'
+const isWide=name=>name==='east'||name==='west'||name==='north'||name==='south'||name==='coast'||name==='annan'||name==='yongkang'||name==='rende'||name==='gueiren'||name==='shanhua'||name==='xinhua'||name==='xinshi'||name==='anding'||name==='madou'||name==='jiali'||name==='xinying'||name==='guanmiao'||name==='xigang'||name==='qigu'||name==='yanshui'||name==='liuying'
 // First and next number of what an area added to one of the shared lists
 const spanOf=(name,kind,total)=>[areaStart[name][kind],Math.min(total,...Object.values(areaStart).map(s=>s[kind]).filter(n=>n>areaStart[name][kind]))]
 const projectArea=areaOf('projects')
@@ -352,9 +353,10 @@ const fringe={
  guanmiao:new Set(),
  xigang:new Set(),
  qigu:new Set(),
- yanshui:new Set()
+ yanshui:new Set(),
+ liuying:new Set()
 }
-const fringeMeshes={east:[],west:[],north:[],south:[],coast:[],annan:[],yongkang:[],rende:[],gueiren:[],shanhua:[],xinhua:[],xinshi:[],anding:[],madou:[],jiali:[],xinying:[],guanmiao:[],xigang:[],qigu:[],yanshui:[]}
+const fringeMeshes={east:[],west:[],north:[],south:[],coast:[],annan:[],yongkang:[],rende:[],gueiren:[],shanhua:[],xinhua:[],xinshi:[],anding:[],madou:[],jiali:[],xinying:[],guanmiao:[],xigang:[],qigu:[],yanshui:[],liuying:[]}
 for(const [height,points,block] of greyBuildings){
  const key=block>=0?'block'+block:fringe.east.has(points)?'east':fringe.west.has(points)?'west':fringe.north.has(points)?'north':fringe.south.has(points)?'south':fringe.coast.has(points)?'coast':fringe.annan.has(points)?'annan':Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
  if(!cells.has(key))cells.set(key,{position:[],normal:[]})
@@ -467,13 +469,13 @@ const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
-const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區','永康區大樓與華廈','永康區透天社區','仁德區大樓與華廈','仁德區透天社區','歸仁區大樓與華廈','歸仁區透天社區','善化區大樓與華廈','善化區透天社區','新化區大樓與華廈','新化區透天社區','新市區大樓與華廈','新市區透天社區','安定區大樓與華廈','安定區透天社區','麻豆區大樓與華廈','麻豆區透天社區','佳里區大樓與華廈','佳里區透天社區','新營區大樓與華廈','新營區透天社區','關廟區大樓與華廈','關廟區透天社區','西港區大樓與華廈','西港區透天社區','七股區大樓與華廈','七股區透天社區','鹽水區大樓與華廈','鹽水區透天社區'].map(name=>{
+const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區','永康區大樓與華廈','永康區透天社區','仁德區大樓與華廈','仁德區透天社區','歸仁區大樓與華廈','歸仁區透天社區','善化區大樓與華廈','善化區透天社區','新化區大樓與華廈','新化區透天社區','新市區大樓與華廈','新市區透天社區','安定區大樓與華廈','安定區透天社區','麻豆區大樓與華廈','麻豆區透天社區','佳里區大樓與華廈','佳里區透天社區','新營區大樓與華廈','新營區透天社區','關廟區大樓與華廈','關廟區透天社區','西港區大樓與華廈','西港區透天社區','七股區大樓與華廈','七股區透天社區','鹽水區大樓與華廈','鹽水區透天社區','柳營區大樓與華廈','柳營區透天社區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  list.append(group)
  return group
 })
-const menuItem=(name,i)=>groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13,yongkang:15,rende:17,gueiren:19,shanhua:21,xinhua:23,xinshi:25,anding:27,madou:29,jiali:31,xinying:33,guanmiao:35,xigang:37,qigu:39,yanshui:41}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
+const menuItem=(name,i)=>groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13,yongkang:15,rende:17,gueiren:19,shanhua:21,xinhua:23,xinshi:25,anding:27,madou:29,jiali:31,xinying:33,guanmiao:35,xigang:37,qigu:39,yanshui:41,liuying:43}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
 // Chrome on iPhones reads the whole menu when the page opens and closed it over thousands of entries: phones list the open area only
 function fillMenu(){
  if(!phone)return
@@ -567,7 +569,7 @@ function overview(top=false){
  if(area!=='pingshi'){
   const [x,,z]=areas[area].home
   top=top||ratio<.85
-  const [low,high,across]={huwei:[2050,2560,2600],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340],annan:[6200,8300,9400],yongkang:[7700,11900,11400],rende:[9890,15230,13810],gueiren:[11630,17910,16240],shanhua:[6910,10640,12850],xinhua:[9150,14100,15900],xinshi:[7360,11330,14270],anding:[6610,10180,11340],madou:[9770,15050,13780],jiali:[9350,14410,13060],xinying:[8780,13530,14510],guanmiao:[12180,18760,17010],xigang:[8300,12780,11590],qigu:[14280,21990,19940],yanshui:[11110,17120,15520]}[area]
+  const [low,high,across]={huwei:[2050,2560,2600],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340],annan:[6200,8300,9400],yongkang:[7700,11900,11400],rende:[9890,15230,13810],gueiren:[11630,17910,16240],shanhua:[6910,10640,12850],xinhua:[9150,14100,15900],xinshi:[7360,11330,14270],anding:[6610,10180,11340],madou:[9770,15050,13780],jiali:[9350,14410,13060],xinying:[8780,13530,14510],guanmiao:[12180,18760,17010],xigang:[8300,12780,11590],qigu:[14280,21990,19940],yanshui:[11110,17120,15520],liuying:[10310,15880,20000]}[area]
   const distance=Math.max(top?high:low,top?1700/ratio:across/ratio)
   controls.target.set(x,0,z)
   camera.position.set(top?x:x-distance*.62,top?distance:distance*.62,top?z+1:z+distance*.42)
@@ -608,12 +610,12 @@ const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
 const ownFacilities=facilities.length
 const facilityAreas=facilities.map(()=>'pingshi')
-for(const [name,items] of [['huwei',huweiFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]],['annan',[...jiufenFacilities,...annanFacilities]],['yongkang',yongkangFacilities],['rende',rendeFacilities],['gueiren',gueirenFacilities],['shanhua',shanhuaFacilities],['xinhua',xinhuaFacilities],['xinshi',xinshiFacilities],['anding',andingFacilities],['madou',madouFacilities],['jiali',jialiFacilities],['xinying',xinyingFacilities],['guanmiao',guanmiaoFacilities],['xigang',xigangFacilities],['qigu',qiguFacilities],['yanshui',yanshuiFacilities]]){
+for(const [name,items] of [['huwei',huweiFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]],['annan',[...jiufenFacilities,...annanFacilities]],['yongkang',yongkangFacilities],['rende',rendeFacilities],['gueiren',gueirenFacilities],['shanhua',shanhuaFacilities],['xinhua',xinhuaFacilities],['xinshi',xinshiFacilities],['anding',andingFacilities],['madou',madouFacilities],['jiali',jialiFacilities],['xinying',xinyingFacilities],['guanmiao',guanmiaoFacilities],['xigang',xigangFacilities],['qigu',qiguFacilities],['yanshui',yanshuiFacilities],['liuying',liuyingFacilities]]){
  facilities.push(...items)
  facilityAreas.push(...items.map(()=>name))
 }
 const facilityArea=i=>facilityAreas[i]
-const facilityGroups=['平實園區','虎尾寮','東區','中西區','北區','南區','安平區','安南區','永康區','仁德區','歸仁區','善化區','新化區','新市區','安定區','麻豆區','佳里區','新營區','關廟區','西港區','七股區','鹽水區'].map(name=>{
+const facilityGroups=['平實園區','虎尾寮','東區','中西區','北區','南區','安平區','安南區','永康區','仁德區','歸仁區','善化區','新化區','新市區','安定區','麻豆區','佳里區','新營區','關廟區','西港區','七股區','鹽水區','柳營區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  facilityList.append(group)
@@ -773,6 +775,7 @@ const houseRules=code=>/^(虎住|住[四六八]|商特-1\(61|商四\(130|商四-
 const planLinks={
  pingshi:[['分區圖',planPage(60)],['管制規定',planPage(72)]],
  huwei:[['分區圖',planPage(10)],['管制規定',planPage(72)]],
+ liuying:[['變更柳營主要計畫(第三次通盤檢討)（含都市計畫圖重製）（第一階段）案','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7935629'],['變更柳營都市計畫（第三次通盤檢討）（土地使用分區管制要點）細部計畫（第一階段）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7935838'],['變更柳營主要計畫(第三次通盤檢討)（含都市計畫圖重製）（第二階段）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8720687'],['變更柳營都市計畫（第三次通盤檢討）（土地使用分區管制要點）細部計畫（第二階段）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8720670'],['高速公路新營交流道附近特定區計畫第四次通盤檢討主要計畫第一階段','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8730811'],['高速公路新營交流道附近特定區計畫第四次通盤檢討細部計畫第一階段','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8731061']],
  yanshui:[['更正「變更鹽水都市計畫（第三次通盤檢討）案（含都市計畫圖重製）（第一階段）」案公告圖說之比例尺','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7663595'],['變更鹽水都市計畫（第三次通盤檢討）（土地使用分區管制）細部計畫（第一階段）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7663612'],['變更鹽水都市計畫（部分私立南榮工專為文教區（供玉秀雙語學校使用））案','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8744855'],['變更鹽水都市計畫（土地使用分區管制要點）細部計畫（配合玉秀雙語學校使用）案','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8744969'],['變更鹽水都市計畫（部分私立南榮工專為文教區、部分農業區為文教區（附））案公開展覽（計畫書內附現行計畫圖）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17102&s=8643800'],['高速公路新營交流道附近特定區計畫第四次通盤檢討主要計畫第一階段','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8730811'],['高速公路新營交流道附近特定區計畫第四次通盤檢討細部計畫第一階段','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8731061']],
  qigu:[['擬定七股都市計畫（土地使用分區管制要點）細部計畫','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7705947']],
  xigang:[['變更西港都市計畫（第五次通盤檢討）再公開展覽（僅作為底圖）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17102&s=8804079']],
@@ -807,7 +810,7 @@ function showZone(i){
  details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+houseRules(code)+
  '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(size||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
  lots.filter(([,x,z])=>inside(x,z,points)).map(([name,,,role,copy,link])=>'<p><b class="lotname">'+name+'</b><br>'+role+'。'+copy+' <a target="_blank" rel="noopener" href="'+link+'">來源</a></p>').join('')+
- '<small>分區為都市計畫用途，不代表現況。'+({south:'地塊形狀依南區細部計畫第二次通盤檢討（第一階段）計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',yanshui:'地塊形狀依鹽水都市計畫的現行計畫圖（2018 年第三次通盤檢討，圖取自 2024 年計畫書內的現行計畫示意圖，並加入 2025 年玉秀雙語學校的變更）與高速公路新營交流道附近特定區計畫的計畫圖，由程式讀出，邊界有數公尺誤差，規定依計畫書。計畫圖上的「商業區（低強度）」範圍太小讀不出來，沒有另外分出。計畫區外為非都市土地分區',qigu:'地塊形狀依 2020 年 8 月發布實施的七股都市計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區，其中國家公園區另依台江國家公園計畫管制',xigang:'地塊形狀依西港都市計畫的計畫圖，由程式讀出，規定依計畫書與土地使用分區管制要點；部分街廓為推估。計畫區外為非都市土地分區',guanmiao:'地塊形狀依 2026 年 5 月公開展覽的關廟都市計畫重製圖，由程式讀出；該圖是現行計畫的重製，另有 3 處合計約 1 公頃的變更還在審議。2026 年 6 月發布的第四次通盤檢討第五階段以手工概略補上。建蔽率與容積率依 2016 年公展書所列的現行條文，2020 年發布版未能核對。計畫區外為非都市土地分區',xinying:'地塊形狀依新營都市計畫（重製通盤檢討）與高速公路新營交流道附近特定區計畫的計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區',jiali:'地塊形狀依佳里都市計畫的計畫圖，由程式讀出，規定依計畫書；住一與住二的界線依圖上文字判讀，部分街廓為推估。計畫區外為非都市土地分區',madou:'地塊形狀依高速公路麻豆交流道附近特定區計畫（第四次通盤檢討，含圖重製）的計畫圖，由程式讀出，規定依土地使用分區管制要點。計畫區外為非都市土地分區',anding:'地塊形狀依安定都市計畫（第五次通盤檢討第一階段）與南科特定區的計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區',xinshi:'地塊形狀依新市都市計畫（重製通盤檢討）與南科特定區的計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區',xinhua:'地塊形狀依新化都市計畫（第三次通盤檢討）的計畫圖，由程式讀出，規定依計畫書；虎頭埤特定區邊界為概略，限制未逐項查證。計畫區外為非都市土地分區',shanhua:'地塊形狀依善化都市計畫（第四次通盤檢討）與南部科學園區特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區',gueiren:'地塊形狀依歸仁都市計畫與高速鐵路臺南車站特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區。還在公展的行政中心區段徵收與自來水專用區變更未納入',rende:'地塊形狀依仁德、仁德（文賢地區）、臺南都會公園特定區與高速公路臺南交流道附近特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區。2026 年的個案變更未納入，交流道特定區的圖是 2013 年版，可能與現行計畫有出入',yongkang:'地塊形狀依高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，由程式讀出，六甲頂部分住宅區的種別為推定；規定依計畫書。較近期的個案與階段變更未納入',annan:'地塊形狀與分區編號依 2020 年 8 月安南區細部計畫公展計畫圖，由程式讀出；規定依 2022 年 10 月核定計畫書，並與 2026 年 10 月公告的分區面積比對。之後的小範圍變更未納入',north:'地塊形狀依 2019 年 12 月北區細部計畫再公展計畫圖，規定依 2020 年 7 月與 2024 年 6 月發布的計畫書，之後的個案變更未納入',coast:'地塊形狀依 2020 年安平區與安平港歷史風貌園區細部計畫公展計畫圖，規定依 2021 年 12 月核定與 2026 年 12 月公告的計畫書；漁光島與安平二期國宅已改依最新變更，其他個案變更未納入',east:'地塊形狀依 2026 年 6 月東區細部計畫第三次通盤檢討公展圖，規定依同案公展計畫書，尚未核定',west:'地塊形狀依 2018 年 6 月發布的中西區細部計畫第二次通盤檢討計畫圖，並依 2020 年 6 月公告版本更新，規定依計畫書，之後的個案變更未納入'}[zoneRegion(i)]||'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
+ '<small>分區為都市計畫用途，不代表現況。'+({south:'地塊形狀依南區細部計畫第二次通盤檢討（第一階段）計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',liuying:'地塊形狀依柳營都市計畫的計畫圖（2022 年第三次通盤檢討第一階段，並加入 2025 年第二階段的變更）與高速公路新營交流道附近特定區計畫的計畫圖，由程式讀出，邊界有數公尺誤差，規定依計畫書。面積很小的電路鐵塔用地沒有畫出。計畫區外為非都市土地分區',yanshui:'地塊形狀依鹽水都市計畫的現行計畫圖（2018 年第三次通盤檢討，圖取自 2024 年計畫書內的現行計畫示意圖，並加入 2025 年玉秀雙語學校的變更）與高速公路新營交流道附近特定區計畫的計畫圖，由程式讀出，邊界有數公尺誤差，規定依計畫書。計畫圖上的「商業區（低強度）」範圍太小讀不出來，沒有另外分出。計畫區外為非都市土地分區',qigu:'地塊形狀依 2020 年 8 月發布實施的七股都市計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區，其中國家公園區另依台江國家公園計畫管制',xigang:'地塊形狀依西港都市計畫的計畫圖，由程式讀出，規定依計畫書與土地使用分區管制要點；部分街廓為推估。計畫區外為非都市土地分區',guanmiao:'地塊形狀依 2026 年 5 月公開展覽的關廟都市計畫重製圖，由程式讀出；該圖是現行計畫的重製，另有 3 處合計約 1 公頃的變更還在審議。2026 年 6 月發布的第四次通盤檢討第五階段以手工概略補上。建蔽率與容積率依 2016 年公展書所列的現行條文，2020 年發布版未能核對。計畫區外為非都市土地分區',xinying:'地塊形狀依新營都市計畫（重製通盤檢討）與高速公路新營交流道附近特定區計畫的計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區',jiali:'地塊形狀依佳里都市計畫的計畫圖，由程式讀出，規定依計畫書；住一與住二的界線依圖上文字判讀，部分街廓為推估。計畫區外為非都市土地分區',madou:'地塊形狀依高速公路麻豆交流道附近特定區計畫（第四次通盤檢討，含圖重製）的計畫圖，由程式讀出，規定依土地使用分區管制要點。計畫區外為非都市土地分區',anding:'地塊形狀依安定都市計畫（第五次通盤檢討第一階段）與南科特定區的計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區',xinshi:'地塊形狀依新市都市計畫（重製通盤檢討）與南科特定區的計畫圖，由程式讀出，規定依計畫書。計畫區外為非都市土地分區',xinhua:'地塊形狀依新化都市計畫（第三次通盤檢討）的計畫圖，由程式讀出，規定依計畫書；虎頭埤特定區邊界為概略，限制未逐項查證。計畫區外為非都市土地分區',shanhua:'地塊形狀依善化都市計畫（第四次通盤檢討）與南部科學園區特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區',gueiren:'地塊形狀依歸仁都市計畫與高速鐵路臺南車站特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區。還在公展的行政中心區段徵收與自來水專用區變更未納入',rende:'地塊形狀依仁德、仁德（文賢地區）、臺南都會公園特定區與高速公路臺南交流道附近特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區。2026 年的個案變更未納入，交流道特定區的圖是 2013 年版，可能與現行計畫有出入',yongkang:'地塊形狀依高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，由程式讀出，六甲頂部分住宅區的種別為推定；規定依計畫書。較近期的個案與階段變更未納入',annan:'地塊形狀與分區編號依 2020 年 8 月安南區細部計畫公展計畫圖，由程式讀出；規定依 2022 年 10 月核定計畫書，並與 2026 年 10 月公告的分區面積比對。之後的小範圍變更未納入',north:'地塊形狀依 2019 年 12 月北區細部計畫再公展計畫圖，規定依 2020 年 7 月與 2024 年 6 月發布的計畫書，之後的個案變更未納入',coast:'地塊形狀依 2020 年安平區與安平港歷史風貌園區細部計畫公展計畫圖，規定依 2021 年 12 月核定與 2026 年 12 月公告的計畫書；漁光島與安平二期國宅已改依最新變更，其他個案變更未納入',east:'地塊形狀依 2026 年 6 月東區細部計畫第三次通盤檢討公展圖，規定依同案公展計畫書，尚未核定',west:'地塊形狀依 2018 年 6 月發布的中西區細部計畫第二次通盤檢討計畫圖，並依 2020 年 6 月公告版本更新，規定依計畫書，之後的個案變更未納入'}[zoneRegion(i)]||'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
@@ -869,7 +872,7 @@ for(const [use,[name,color]] of Object.entries(uses)){
 legend.insertAdjacentHTML('beforeend','<small></small>')
 legend.open=innerWidth>720
 function showLegend(){
- legend.querySelector('small').textContent={south:'南區細部計畫第二次通盤檢討計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',yanshui:'鹽水都市計畫（2018 年第三次通盤檢討第一階段與 2025 年變更）與新營交流道附近特定區計畫（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',qigu:'七股都市計畫（2020 年 8 月發布實施）；2022 年公開展覽的整體開發變更還沒有查到發布，未納入。計畫區外為非都市土地分區',xigang:'西港都市計畫現行內容，底圖取自第五次通盤檢討再公開展覽圖（2026 年 3 月），還在審議的變更已還原、未納入；計畫區外為非都市土地分區',guanmiao:'關廟都市計畫重製圖（2026 年 5 月公開展覽，內容為現行計畫的重製，含 3 處審議中的小變更）與第四次通盤檢討第五階段（2026 年 6 月發布，手工概略），計畫區外為非都市土地分區',xinying:'新營都市計畫（第一至第五階段，2020 至 2025 年）與新營交流道附近特定區計畫（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',jiali:'佳里都市計畫已發布實施的內容（至 2025 年 5 月），底圖取自第五次通盤檢討公開展覽圖（2023 年），還在審議的變更已還原、未納入；計畫區外為非都市土地分區',madou:'高速公路麻豆交流道附近特定區計畫第四次通盤檢討（2025 年 11 月）與第三次通盤檢討第 8 案（2025 年 1 月）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',anding:'安定都市計畫（2026 年 7 月）與南科特定區（2025 至 2026 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',xinshi:'新市都市計畫（2023 年）、南科特定區（2025 至 2026 年）與液晶電視園區（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',xinhua:'新化都市計畫（2022 至 2026 年分階段發布）的計畫圖，虎頭埤特定區邊界為概略，計畫區外為非都市土地分區；規劃或公展中的變更未納入',shanhua:'善化都市計畫（2020 年起發布）與南部科學園區特定區（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',gueiren:'歸仁都市計畫（2023 年）與高鐵臺南車站特定區（2022 年）的計畫圖，計畫區外為非都市土地分區；公展中的變更未納入',rende:'仁德、文賢、都會公園與臺南交流道附近特定區的都市計畫圖，計畫區外為非都市土地分區；2026 年的個案變更未納入',yongkang:'高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，近期的個案與階段變更未納入',annan:'2020 年安南區公展計畫圖，規定依 2022 年核定計畫，之後的小範圍變更未納入',north:'2019 年北區細部計畫再公展計畫圖，規定依 2020 與 2024 年發布的計畫書，之後的個案變更未納入',coast:'2020 年安平區與安平港歷史風貌園區公展計畫圖，規定依 2021 與 2026 年公告的計畫書',east:'2026 年 6 月東區細部計畫公展圖與計畫書，尚未核定',west:'2018 年中西區細部計畫圖，依 2020 年公告版本更新，之後的個案變更未納入'}[area]||'2026 年公展計畫書，非核定圖'
+ legend.querySelector('small').textContent={south:'南區細部計畫第二次通盤檢討計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',liuying:'柳營都市計畫（2022 年第三次通盤檢討第一階段與 2025 年第二階段）與新營交流道附近特定區計畫（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',yanshui:'鹽水都市計畫（2018 年第三次通盤檢討第一階段與 2025 年變更）與新營交流道附近特定區計畫（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',qigu:'七股都市計畫（2020 年 8 月發布實施）；2022 年公開展覽的整體開發變更還沒有查到發布，未納入。計畫區外為非都市土地分區',xigang:'西港都市計畫現行內容，底圖取自第五次通盤檢討再公開展覽圖（2026 年 3 月），還在審議的變更已還原、未納入；計畫區外為非都市土地分區',guanmiao:'關廟都市計畫重製圖（2026 年 5 月公開展覽，內容為現行計畫的重製，含 3 處審議中的小變更）與第四次通盤檢討第五階段（2026 年 6 月發布，手工概略），計畫區外為非都市土地分區',xinying:'新營都市計畫（第一至第五階段，2020 至 2025 年）與新營交流道附近特定區計畫（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',jiali:'佳里都市計畫已發布實施的內容（至 2025 年 5 月），底圖取自第五次通盤檢討公開展覽圖（2023 年），還在審議的變更已還原、未納入；計畫區外為非都市土地分區',madou:'高速公路麻豆交流道附近特定區計畫第四次通盤檢討（2025 年 11 月）與第三次通盤檢討第 8 案（2025 年 1 月）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',anding:'安定都市計畫（2026 年 7 月）與南科特定區（2025 至 2026 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',xinshi:'新市都市計畫（2023 年）、南科特定區（2025 至 2026 年）與液晶電視園區（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',xinhua:'新化都市計畫（2022 至 2026 年分階段發布）的計畫圖，虎頭埤特定區邊界為概略，計畫區外為非都市土地分區；規劃或公展中的變更未納入',shanhua:'善化都市計畫（2020 年起發布）與南部科學園區特定區（2025 年）的計畫圖，計畫區外為非都市土地分區；規劃或公展中的變更未納入',gueiren:'歸仁都市計畫（2023 年）與高鐵臺南車站特定區（2022 年）的計畫圖，計畫區外為非都市土地分區；公展中的變更未納入',rende:'仁德、文賢、都會公園與臺南交流道附近特定區的都市計畫圖，計畫區外為非都市土地分區；2026 年的個案變更未納入',yongkang:'高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，近期的個案與階段變更未納入',annan:'2020 年安南區公展計畫圖，規定依 2022 年核定計畫，之後的小範圍變更未納入',north:'2019 年北區細部計畫再公展計畫圖，規定依 2020 與 2024 年發布的計畫書，之後的個案變更未納入',coast:'2020 年安平區與安平港歷史風貌園區公展計畫圖，規定依 2021 與 2026 年公告的計畫書',east:'2026 年 6 月東區細部計畫公展圖與計畫書，尚未核定',west:'2018 年中西區細部計畫圖，依 2020 年公告版本更新，之後的個案變更未納入'}[area]||'2026 年公展計畫書，非核定圖'
  for(const row of legend.querySelectorAll('button'))row.hidden=!zones.some((zone,i)=>zone[1]===row.dataset.use&&shows(zoneRegion(i)))
 }
 showLegend()
@@ -970,7 +973,7 @@ resize()
 
 function openView(){
  const view=location.hash.slice(1)
- if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='annan'||view==='yongkang'||view==='rende'||view==='gueiren'||view==='shanhua'||view==='xinhua'||view==='xinshi'||view==='anding'||view==='madou'||view==='jiali'||view==='xinying'||view==='guanmiao'||view==='xigang'||view==='qigu'||view==='yanshui'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view==='jiufen'?'annan':view)
+ if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='annan'||view==='yongkang'||view==='rende'||view==='gueiren'||view==='shanhua'||view==='xinhua'||view==='xinshi'||view==='anding'||view==='madou'||view==='jiali'||view==='xinying'||view==='guanmiao'||view==='xigang'||view==='qigu'||view==='yanshui'||view==='liuying'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view==='jiufen'?'annan':view)
  if(view==='use')showUses(true)
  else if(view==='facilities')showFacilities(true)
  else if(view==='corridor'){
