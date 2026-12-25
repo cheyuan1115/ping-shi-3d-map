@@ -1,5 +1,5 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
-// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js, yongkang-land.js, rende-land.js, gueiren-land.js, shanhua-land.js, xinhua-land.js, xinshi-land.js, anding-land.js, madou-land.js, jiali-land.js, xinying-land.js, guanmiao-land.js, xigang-land.js, qigu-land.js, yanshui-land.js, liuying-land.js, xuejia-land.js, xiaying-land.js, baihe-land.js) are only fetched when the area is opened.
+// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js, yongkang-land.js, rende-land.js, gueiren-land.js, shanhua-land.js, xinhua-land.js, xinshi-land.js, anding-land.js, madou-land.js, jiali-land.js, xinying-land.js, guanmiao-land.js, xigang-land.js, qigu-land.js, yanshui-land.js, liuying-land.js, xuejia-land.js, xiaying-land.js, baihe-land.js, houbi-land.js) are only fetched when the area is opened.
 const wides={
  east:{name:'東區',file:'east-land.js?v=20270113b',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20270113b',land:()=>westLand,from:'west'},
@@ -25,10 +25,11 @@ const wides={
  liuying:{name:'柳營區',file:'liuying-land.js?v=20270115d',land:()=>liuyingLand,from:'liuying',sheets:[11,6]},
  xuejia:{name:'學甲區',file:'xuejia-land.js?v=20270116a',land:()=>xuejiaLand,from:'xuejia',sheets:[7,7]},
  xiaying:{name:'下營區',file:'xiaying-land.js?v=20270116b',land:()=>xiayingLand,from:'xiaying',sheets:[6,5]},
- baihe:{name:'白河區',file:'baihe-land.js?v=20270116c',land:()=>baiheLand,from:'baihe',sheets:[12,10]}
+ baihe:{name:'白河區',file:'baihe-land.js?v=20270116c',land:()=>baiheLand,from:'baihe',sheets:[12,10]},
+ houbi:{name:'後壁區',file:'houbi-land.js?v=20270116d',land:()=>houbiLand,from:'houbi',sheets:[9,7]}
 }
 for(const [key,wide] of Object.entries(wides)){
- const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='annan'?[20000,12000]:key==='baihe'?[20000,18000]:key==='xiaying'?[12000,11000]:key==='xuejia'?[14000,14000]:key==='liuying'?[19000,12000]:key==='yanshui'?[15000,17000]:key==='qigu'?[19000,20000]:key==='xigang'?[11000,14000]:key==='guanmiao'?[12000,18000]:key==='xinying'?[15000,14000]:key==='jiali'?[11000,15000]:key==='madou'?[14000,15000]:key==='anding'?[12000,12000]:key==='xinshi'?[15000,10000]:key==='xinhua'?[16000,15000]:key==='shanhua'?[14000,12000]:key==='gueiren'?[11000,17000]:key==='rende'?[13000,15000]:key==='yongkang'?[11000,11000]:key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
+ const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='annan'?[20000,12000]:key==='houbi'?[17000,14000]:key==='baihe'?[20000,18000]:key==='xiaying'?[12000,11000]:key==='xuejia'?[14000,14000]:key==='liuying'?[19000,12000]:key==='yanshui'?[15000,17000]:key==='qigu'?[19000,20000]:key==='xigang'?[11000,14000]:key==='guanmiao'?[12000,18000]:key==='xinying'?[15000,14000]:key==='jiali'?[11000,15000]:key==='madou'?[14000,15000]:key==='anding'?[12000,12000]:key==='xinshi'?[15000,10000]:key==='xinhua'?[16000,15000]:key==='shanhua'?[14000,12000]:key==='gueiren'?[11000,17000]:key==='rende'?[13000,15000]:key==='yongkang'?[11000,11000]:key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
  plain.rotation.x=-Math.PI/2
  plain.position.set(x,-1,z)
  // towers: joined meshes, stale: they no longer fit what is shown, hidden: numbers of the Ping-shi buildings it replaces
