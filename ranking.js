@@ -13,7 +13,7 @@
   pre:{label:'預售銷量（全部類型）',row:d=>[d.preYear,d.pre,d.projects]}
  }
  const heads=['單價','總價','筆數'],volume=['近 1 年','2023 年起','案數']
- const inside={東區:['east','pingshi','huwei'],安南區:['jiufen'],北區:['north'],安平區:['anping'],中西區:['west']}
+ const inside={東區:['east','pingshi','huwei'],安南區:['jiufen'],北區:['north'],安平區:['anping'],中西區:['west'],南區:['south']}
  const enough=10,least=3,first=20,pick=document.querySelector('#rankBy'),table=document.querySelector('#rankTable')
  let by=0
  const cell=text=>String(text).replace(/[&<>]/g,c=>'&#'+c.charCodeAt()+';')

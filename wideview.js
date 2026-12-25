@@ -1,12 +1,13 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
-// streets and ground (east-land.js, west-land.js, north-land.js) are only fetched when the area is opened.
+// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js) are only fetched when the area is opened.
 const wides={
  east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
- north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'}
+ north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'},
+ south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'}
 }
 for(const [key,wide] of Object.entries(wides)){
- const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(7000,7600),new THREE.MeshBasicMaterial({color:0x203b54}))
+ const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
  plain.rotation.x=-Math.PI/2
  plain.position.set(x,-1,z)
  // towers: joined meshes, stale: they no longer fit what is shown, hidden: numbers of the Ping-shi buildings it replaces
