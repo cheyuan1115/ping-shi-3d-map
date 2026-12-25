@@ -13,7 +13,7 @@
   pre:{label:'預售銷量（全部類型）',row:d=>[d.preYear,d.pre,d.projects]}
  }
  const heads=['單價','總價','筆數'],volume=['近 1 年','2023 年起','案數']
- const inside={東區:['east','pingshi','huwei'],安南區:['annan'],永康區:['yongkang'],仁德區:['rende'],歸仁區:['gueiren'],善化區:['shanhua'],新化區:['xinhua'],新市區:['xinshi'],安定區:['anding'],麻豆區:['madou'],佳里區:['jiali'],北區:['north'],安平區:['coast'],中西區:['west'],南區:['south']}
+ const inside={東區:['east','pingshi','huwei'],安南區:['annan'],永康區:['yongkang'],仁德區:['rende'],歸仁區:['gueiren'],善化區:['shanhua'],新化區:['xinhua'],新市區:['xinshi'],安定區:['anding'],麻豆區:['madou'],佳里區:['jiali'],新營區:['xinying'],北區:['north'],安平區:['coast'],中西區:['west'],南區:['south']}
  const enough=10,least=3,first=20,pick=document.querySelector('#rankBy'),table=document.querySelector('#rankTable')
  let by=0
  const cell=text=>String(text).replace(/[&<>]/g,c=>'&#'+c.charCodeAt()+';')
