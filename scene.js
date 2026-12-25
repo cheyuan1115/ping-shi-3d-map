@@ -3,18 +3,18 @@
 const areas={
  pingshi:{title:'平實園區 · 建築模型',aim:[0,0],reach:620,far:1700,sun:830,wide:900,home:[0,22,30],use:[50,45,1290],tool:[60,20,1120]},
  huwei:{title:'虎尾寮重劃區 · 建築模型',aim:[740,1270],reach:930,far:2900,sun:1500,wide:1700,home:[740,0,1270],use:[740,1270,2350],tool:[740,1270,1900]},
- jiufen:{title:'九份子重劃區 · 建築模型',aim:[-5700,-2840],reach:930,far:2900,sun:1500,wide:1500,home:[-5700,0,-2840],use:[-5700,-2840,2050],tool:[-5700,-2840,1750]},
  east:{title:'東區 · 建築模型',aim:[-620,1650],reach:2850,far:9000,sun:4200,wide:3900,home:[-620,0,1650],use:[-620,1650,5200],tool:[-620,1650,4300]},
  west:{title:'中西區 · 建築模型',aim:[-4740,70],reach:3100,far:9000,sun:4200,wide:4920,home:[-4740,0,70],use:[-4740,70,4130],tool:[-4740,70,3490]},
  north:{title:'北區 · 建築模型',aim:[-3210,-1720],reach:3980,far:9000,sun:4200,wide:6320,home:[-3210,0,-1720],use:[-3210,-1720,4150],tool:[-3210,-1720,3510]},
  south:{title:'南區 · 建築模型',aim:[-4790,4980],reach:5300,far:12000,sun:5600,wide:8390,home:[-4790,0,4980],use:[-4790,4980,12130],tool:[-4790,4980,10250]},
- coast:{title:'安平區 · 建築模型',aim:[-7420,810],reach:2930,far:9000,sun:4200,wide:5100,home:[-7420,0,810],use:[-7420,810,5510],tool:[-7420,810,4650]}
+ coast:{title:'安平區 · 建築模型',aim:[-7420,810],reach:2930,far:9000,sun:4200,wide:5100,home:[-7420,0,810],use:[-7420,810,5510],tool:[-7420,810,4650]},
+ annan:{title:'安南區 · 建築模型',aim:[-7710,-5030],reach:9600,far:22000,sun:7000,wide:12600,home:[-4700,0,-5900],use:[-5400,-5700,7600],tool:[-5400,-5700,6800]}
 }
 let area='pingshi'
 const regionOf=kind=>i=>Object.keys(areaStart).reduce((found,name)=>i>=areaStart[name][kind]?name:found,'pingshi')
-const areaOf=kind=>i=>regionOf(kind)(i).replace('barclay','east').replace('zhengzi','north').replace('anping','coast')
+const areaOf=kind=>i=>regionOf(kind)(i).replace('barclay','east').replace('zhengzi','north').replace('anping','coast').replace('jiufen','annan')
 // Whole districts: their plain buildings, streets and ground come from a file of their own (wideview.js)
-const isWide=name=>name==='east'||name==='west'||name==='north'||name==='south'||name==='coast'
+const isWide=name=>name==='east'||name==='west'||name==='north'||name==='south'||name==='coast'||name==='annan'
 // First and next number of what an area added to one of the shared lists
 const spanOf=(name,kind,total)=>[areaStart[name][kind],Math.min(total,...Object.values(areaStart).map(s=>s[kind]).filter(n=>n>areaStart[name][kind]))]
 const projectArea=areaOf('projects')
@@ -242,11 +242,12 @@ const fringe={
  west:new Set([...westFringe[0].map(i=>anping.buildings[i][1]),...westFringe[1].map(i=>zhengzi.buildings[i][1])]),
  north:new Set(northFringe.map(i=>zhengzi.buildings[i][1])),
  south:new Set([...southFringe[0].map(i=>anping.buildings[i][1]),...southFringe[1].map(i=>barclay.buildings[i][1])]),
- coast:new Set([...coastFringe[0].map(i=>anping.buildings[i][1]),...coastFringe[1].map(i=>zhengzi.buildings[i][1])])
+ coast:new Set([...coastFringe[0].map(i=>anping.buildings[i][1]),...coastFringe[1].map(i=>zhengzi.buildings[i][1])]),
+ annan:new Set(annanFringe[0].map(i=>jiufen.buildings[i][1]))
 }
-const fringeMeshes={east:[],west:[],north:[],south:[],coast:[]}
+const fringeMeshes={east:[],west:[],north:[],south:[],coast:[],annan:[]}
 for(const [height,points,block] of greyBuildings){
- const key=block>=0?'block'+block:fringe.east.has(points)?'east':fringe.west.has(points)?'west':fringe.north.has(points)?'north':fringe.south.has(points)?'south':fringe.coast.has(points)?'coast':Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
+ const key=block>=0?'block'+block:fringe.east.has(points)?'east':fringe.west.has(points)?'west':fringe.north.has(points)?'north':fringe.south.has(points)?'south':fringe.coast.has(points)?'coast':fringe.annan.has(points)?'annan':Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
  const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:height,bevelEnabled:false})
  geometry.rotateX(-Math.PI/2)
  if(!cells.has(key))cells.set(key,{position:[],normal:[]})
@@ -344,7 +345,7 @@ const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
-const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','九份子大樓與華廈','九份子透天社區'].map(name=>{
+const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  list.append(group)
@@ -356,7 +357,7 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
  label.textContent=name
  label.onclick=()=>focusProject(i)
  document.querySelector('#labels').append(label)
- groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,jiufen:13}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
+ groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
  const center=new THREE.Vector3()
  const before=scene.children.length
  const joined=i>=areaStart.barclay.projects?[]:null
@@ -435,7 +436,7 @@ function overview(top=false){
  if(area!=='pingshi'){
   const [x,,z]=areas[area].home
   top=top||ratio<.85
-  const [low,high,across]={huwei:[2050,2560,2600],jiufen:[1700,2150,2150],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340]}[area]
+  const [low,high,across]={huwei:[2050,2560,2600],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340],annan:[6200,8300,9400]}[area]
   const distance=Math.max(top?high:low,top?1700/ratio:across/ratio)
   controls.target.set(x,0,z)
   camera.position.set(top?x:x-distance*.62,top?distance:distance*.62,top?z+1:z+distance*.42)
@@ -486,12 +487,12 @@ const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
 const ownFacilities=facilities.length
 const facilityAreas=facilities.map(()=>'pingshi')
-for(const [name,items] of [['huwei',huweiFacilities],['jiufen',jiufenFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]]]){
+for(const [name,items] of [['huwei',huweiFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]],['annan',[...jiufenFacilities,...annanFacilities]]]){
  facilities.push(...items)
  facilityAreas.push(...items.map(()=>name))
 }
 const facilityArea=i=>facilityAreas[i]
-const facilityGroups=['平實園區','虎尾寮','九份子','東區','中西區','北區','南區','安平區'].map(name=>{
+const facilityGroups=['平實園區','虎尾寮','東區','中西區','北區','南區','安平區','安南區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  facilityList.append(group)
@@ -646,7 +647,7 @@ const houseRules=code=>/^(虎住|住[四六八]|商特-1\(61|商四\(130|商四-
 const planLinks={
  pingshi:[['分區圖',planPage(60)],['管制規定',planPage(72)]],
  huwei:[['分區圖',planPage(10)],['管制規定',planPage(72)]],
- jiufen:[['公展計畫圖','https://www.tainan.gov.tw/news_content.aspx?n=13373&s=7701038'],['建蔽與容積',jiufenPlan+140],['策略性發展街廓',jiufenPlan+87]],
+ annan:[['公展計畫圖','https://www.tainan.gov.tw/news_content.aspx?n=13373&s=7701038'],['建蔽與容積',jiufenPlan+140],['策略性發展街廓',jiufenPlan+87],['2022 年第一階段公告','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7926532'],['2026 年第五階段公告','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8841860']],
  east:[['公告與計畫書圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17102&s=8819569'],['管制規定',planPage(72)]],
  west:[['第二次通盤檢討公告與計畫書圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7663605'],['2020 年公告版本','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7705942']],
  north:[['2019 年再公展計畫圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7576416'],['2020 年公告與計畫書圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7705944'],['2024 年公告','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8644472'],['建蔽與容積','https://w3fs.tainan.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvMTY2L3JlbGZpbGUvMTc5NzgvODY0NDQ3Mi83NTZiZjJkMi0wZDNhLTQ3N2MtOWQzNy04NGVkZmNkYjk3MzcucGRm&n=5YyX5Y2A5LqM6YCa5YaNMuWGjTPmoYjntLDpg6joqIjnlavmm7gt55m85biD5a%2bm5pa9LeabuOexpC5wZGY%3d#page=52']],
@@ -666,7 +667,7 @@ function showZone(i){
  details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+houseRules(code)+
  '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(size||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
  lots.filter(([,x,z])=>inside(x,z,points)).map(([name,,,role,copy,link])=>'<p><b class="lotname">'+name+'</b><br>'+role+'。'+copy+' <a target="_blank" rel="noopener" href="'+link+'">來源</a></p>').join('')+
- '<small>分區為都市計畫用途，不代表現況。'+({south:'地塊形狀依南區細部計畫第二次通盤檢討（第一階段）計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',jiufen:'地塊形狀依 2020 年安南區細部計畫公展計畫圖，規定依 2022 年 10 月核定計畫書',north:'地塊形狀依 2019 年 12 月北區細部計畫再公展計畫圖，規定依 2020 年 7 月與 2024 年 6 月發布的計畫書，之後的個案變更未納入',coast:'地塊形狀依 2020 年安平區與安平港歷史風貌園區細部計畫公展計畫圖，規定依 2021 年 12 月核定與 2026 年 12 月公告的計畫書；漁光島與安平二期國宅已改依最新變更，其他個案變更未納入',east:'地塊形狀依 2026 年 6 月東區細部計畫第三次通盤檢討公展圖，規定依同案公展計畫書，尚未核定',west:'地塊形狀依 2018 年 6 月發布的中西區細部計畫第二次通盤檢討計畫圖，並依 2020 年 6 月公告版本更新，規定依計畫書，之後的個案變更未納入'}[zoneRegion(i)]||'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
+ '<small>分區為都市計畫用途，不代表現況。'+({south:'地塊形狀依南區細部計畫第二次通盤檢討（第一階段）計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',annan:'地塊形狀與分區編號依 2020 年 8 月安南區細部計畫公展計畫圖，由程式讀出；規定依 2022 年 10 月核定計畫書，並與 2026 年 10 月公告的分區面積比對。之後的小範圍變更未納入',north:'地塊形狀依 2019 年 12 月北區細部計畫再公展計畫圖，規定依 2020 年 7 月與 2024 年 6 月發布的計畫書，之後的個案變更未納入',coast:'地塊形狀依 2020 年安平區與安平港歷史風貌園區細部計畫公展計畫圖，規定依 2021 年 12 月核定與 2026 年 12 月公告的計畫書；漁光島與安平二期國宅已改依最新變更，其他個案變更未納入',east:'地塊形狀依 2026 年 6 月東區細部計畫第三次通盤檢討公展圖，規定依同案公展計畫書，尚未核定',west:'地塊形狀依 2018 年 6 月發布的中西區細部計畫第二次通盤檢討計畫圖，並依 2020 年 6 月公告版本更新，規定依計畫書，之後的個案變更未納入'}[zoneRegion(i)]||'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
@@ -716,7 +717,7 @@ for(const [use,[name,color]] of Object.entries(uses)){
 legend.insertAdjacentHTML('beforeend','<small></small>')
 legend.open=innerWidth>720
 function showLegend(){
- legend.querySelector('small').textContent={south:'南區細部計畫第二次通盤檢討計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',jiufen:'2020 年公展計畫圖，規定依 2022 年核定計畫',north:'2019 年北區細部計畫再公展計畫圖，規定依 2020 與 2024 年發布的計畫書，之後的個案變更未納入',coast:'2020 年安平區與安平港歷史風貌園區公展計畫圖，規定依 2021 與 2026 年公告的計畫書',east:'2026 年 6 月東區細部計畫公展圖與計畫書，尚未核定',west:'2018 年中西區細部計畫圖，依 2020 年公告版本更新，之後的個案變更未納入'}[area]||'2026 年公展計畫書，非核定圖'
+ legend.querySelector('small').textContent={south:'南區細部計畫第二次通盤檢討計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',annan:'2020 年安南區公展計畫圖，規定依 2022 年核定計畫，之後的小範圍變更未納入',north:'2019 年北區細部計畫再公展計畫圖，規定依 2020 與 2024 年發布的計畫書，之後的個案變更未納入',coast:'2020 年安平區與安平港歷史風貌園區公展計畫圖，規定依 2021 與 2026 年公告的計畫書',east:'2026 年 6 月東區細部計畫公展圖與計畫書，尚未核定',west:'2018 年中西區細部計畫圖，依 2020 年公告版本更新，之後的個案變更未納入'}[area]||'2026 年公展計畫書，非核定圖'
  for(const row of legend.querySelectorAll('button'))row.hidden=!zones.some((zone,i)=>zone[1]===row.dataset.use&&shows(zoneRegion(i)))
 }
 showLegend()
@@ -787,7 +788,7 @@ resize()
 
 function openView(){
  const view=location.hash.slice(1)
- if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view)
+ if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='annan'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view==='jiufen'?'annan':view)
  if(view==='use')showUses(true)
  else if(view==='facilities')showFacilities(true)
  else if(view==='corridor'){

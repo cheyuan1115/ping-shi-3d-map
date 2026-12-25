@@ -1,14 +1,16 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
-// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js) are only fetched when the area is opened.
+// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js) are only fetched when the area is opened.
 const wides={
  east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
  north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'},
  south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'},
- coast:{name:'安平區',file:'coast-land.js?v=20270102b',land:()=>coastLand,from:'anping',within:'anping'}
+ coast:{name:'安平區',file:'coast-land.js?v=20270102b',land:()=>coastLand,from:'anping',within:'anping'},
+ // A very large district: the ground is drawn in more sheets, finer where people live
+ annan:{name:'安南區',file:'annan-land.js?v=20270103a',land:()=>annanLand,from:'jiufen',within:'jiufen',sheets:[14,8]}
 }
 for(const [key,wide] of Object.entries(wides)){
- const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
+ const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='annan'?[20000,12000]:key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
  plain.rotation.x=-Math.PI/2
  plain.position.set(x,-1,z)
  // towers: joined meshes, stale: they no longer fit what is shown, hidden: numbers of the Ping-shi buildings it replaces
@@ -123,13 +125,32 @@ function raiseBuildings(name){
   }
  }
 }
-// The ground is drawn in four sheets and stays clear outside the district
+// The ground is drawn in sheets, four for most districts, and stays clear outside the district
 function layGround(key){
  const wide=wides[key],land=wide.land()
  const xs=land.edge.map(p=>p[0]),zs=land.edge.map(p=>p[1]),x0=Math.min(...xs),z0=Math.min(...zs)
- const w=(Math.max(...xs)-x0)/2,h=(Math.max(...zs)-z0)/2,scale=innerWidth<720?1:1.45
- for(const [i,j] of [[0,0],[1,0],[0,1],[1,1]]){
-  const canvas=document.createElement('canvas'),x=x0+i*w,z=z0+j*h
+ const [across,down]=wide.sheets||[2,2],w=(Math.max(...xs)-x0)/across,h=(Math.max(...zs)-z0)/down,finest=innerWidth<720?1:1.45
+ const boxes=new Map()
+ const extent=points=>{
+  if(!boxes.has(points)){
+   const a=points.map(p=>p[0]),b=points.map(p=>p[1])
+   boxes.set(points,[Math.min(...a),Math.min(...b),Math.max(...a),Math.max(...b)])
+  }
+  return boxes.get(points)
+ }
+ const own=zones.slice(...spanOf(key,'zones',zones.length)),older=wide.within?zones.slice(...spanOf(wide.within,'zones',zones.length)):[]
+ for(let sheetNumber=0;sheetNumber<across*down;sheetNumber++){
+  const i=sheetNumber%across,j=Math.floor(sheetNumber/across),x=x0+i*w,z=z0+j*h
+  const near=points=>{
+   if(!wide.sheets)return true
+   const [a,b,c,d]=extent(points)
+   return a<x+w+40&&c>x-40&&b<z+h+40&&d>z-40
+  }
+  const shown=own.filter(q=>near(q[4])),before=older.filter(q=>near(q[4]))
+  // Fields, ponds and factories need less detail than streets with homes
+  const scale=!wide.sheets?finest:before.length||shown.filter(q=>q[1]==='res').length>12?finest*.85:finest*.35
+  if(wide.sheets&&!shown.length&&!before.length&&!land.roads.some(([,points])=>near(points)))continue
+  const canvas=document.createElement('canvas')
   canvas.width=Math.ceil(w*scale)
   canvas.height=Math.ceil(h*scale)
   ctx=canvas.getContext('2d')
@@ -140,10 +161,10 @@ function layGround(key){
   ctx.clip()
   ctx.fillStyle='#203b54'
   ctx.fillRect(x,z,w,h)
-  // The city hall area lies inside the Anping District but has zones of its own
-  if(wide.within)drawZones(zones.slice(...spanOf(wide.within,'zones',zones.length)))
-  drawZones(zones.slice(...spanOf(key,'zones',zones.length)))
-  for(const points of land.water){
+  // An older, smaller area inside the district has zones of its own
+  drawZones(before)
+  drawZones(shown)
+  for(const points of land.water.filter(near)){
    path(points)
    ctx.closePath()
    ctx.fillStyle='#2d7ba3'
@@ -152,8 +173,8 @@ function layGround(key){
    ctx.lineWidth=1
    ctx.stroke()
   }
-  drawRoads(land.roads)
-  for(const [name,a,b,angle,size] of land.captions)caption(name,a,b,angle,size)
+  drawRoads(land.roads.filter(([,points])=>near(points)))
+  for(const [name,a,b,angle,size] of land.captions.filter(c=>!wide.sheets||c[1]>x-150&&c[1]<x+w+150&&c[2]>z-150&&c[2]<z+h+150))caption(name,a,b,angle,size)
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
   map.anisotropy=8
@@ -214,8 +235,8 @@ openWide=()=>{
   wide.group.visible=wide===now
   for(const mesh of fringeMeshes[key])mesh.visible=wide!==now
  }
- scene.fog.density=now?.00007:.00026
- shade.scale.setScalar(now?3:1)
+ scene.fog.density=area==='annan'?.00004:now?.00007:.00026
+ shade.scale.setScalar(area==='annan'?7:now?3:1)
  shade.position.y=now?.5:.2
  districtMeshes.forEach((mesh,i)=>{mesh.visible=!now?.hidden.has(i)})
  blockers=null
