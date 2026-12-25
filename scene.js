@@ -445,13 +445,22 @@ const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區',
  list.append(group)
  return group
 })
+const menuItem=(name,i)=>groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
+// Chrome on iPhones reads the whole menu when the page opens and closed it over thousands of entries: phones list the open area only
+function fillMenu(){
+ if(!phone)return
+ for(const group of groups)group.replaceChildren()
+ projects.forEach(([name],i)=>{if(projectArea(i)===area)menuItem(name,i)})
+ for(const group of groups)group.hidden=!group.childElementCount
+}
+fillMenu()
 projects.forEach(([name,info,url,estimated,parts],i)=>{
  const label=document.createElement('button')
  label.className='label'
  label.textContent=name
  label.onclick=()=>focusProject(i)
  label.hidden=true
- groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
+ if(!phone)menuItem(name,i)
  const center=new THREE.Vector3()
  const before=scene.children.length
  const joined=isWide(projectArea(i))?[]:null
@@ -607,6 +616,7 @@ const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
  }
  return {label,area:facilityArea(i),center:new THREE.Vector3(x,height,z)}
 })
+if(phone)for(const group of facilityGroups)group.remove()
 facilityList.onchange=()=>{
  const item=amenityLabels[facilityList.selectedIndex-1]
  if(item)item.label.click()
@@ -614,6 +624,7 @@ facilityList.onchange=()=>{
 }
 function setFacilities(active){
  facilityMode=active
+ if(phone)for(const group of facilityGroups)active?facilityList.append(group):group.remove()
  facilityList.hidden=!active
  facilityList.selectedIndex=0
  facilityButton.setAttribute('aria-pressed',String(active))
@@ -658,6 +669,7 @@ function setArea(next){
  plainLight()
  renderer.shadowMap.needsUpdate=true
  showLegend()
+ fillMenu()
  areaChanged()
 }
 function openArea(next){
