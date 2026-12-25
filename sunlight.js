@@ -57,7 +57,7 @@ function heightAt(x,z){
 }
 function lit(x,y,z,sun){
  if(sun.y<=0)return false
- const flat=Math.hypot(sun.x,sun.z),dx=sun.x/flat*2,dz=sun.z/flat*2,dy=sun.y/flat*2
+ const flat=Math.hypot(sun.x,sun.z),go=FIELD.step/flat,dx=sun.x*go,dz=sun.z*go,dy=sun.y*go
  for(;y<128;){
   x+=dx
   z+=dz
