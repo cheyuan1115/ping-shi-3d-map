@@ -82,7 +82,6 @@ function homeLine(name){
 const due=i=>schedule[projects[i][0]]||[null,'尚未查到公開日期']
 const yearInput=document.querySelector('#year')
 const yearText=document.querySelector('#yearText')
-let refreshMode=()=>{}
 const standing=i=>Number(yearInput.value)>2032||(due(i)[0]||9999)<=Number(yearInput.value)
 function setYear(year){
  yearInput.value=year

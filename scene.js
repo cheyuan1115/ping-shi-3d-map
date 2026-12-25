@@ -676,6 +676,7 @@ let sunMode=false
 let leaveSun=()=>{}
 let pickSun=()=>{}
 let pickExtra=null
+let refreshMode=()=>{}
 let areaChanged=()=>{}
 let openWide=()=>{}
 function setArea(next){
@@ -865,6 +866,9 @@ function showLegend(){
 showLegend()
 // Names of the dim districts around the open one (around.js)
 let districtTags=()=>[]
+// School names and when they are shown (schoolview.js)
+const schoolPins=[]
+let schoolTags=()=>[]
 const districtPins=[]
 function render(){
  // A whole district is seen from far away, so the depth range follows the distance
@@ -898,6 +902,12 @@ function render(){
  const transit=network?[...metroPins.filter(p=>p.tag&&!p.area),...metroPins.filter(p=>p.main),...metroPins.filter(p=>p.place&&distance>5000),...metroPins.filter(p=>p.stop&&!p.main&&distance<16000)]:selected<0&&!sunMode?metroPins.filter(p=>p.area&&shows(p.area)&&(p.tag?p.area===area&&distance>500:distance<5500||p.main)):[]
  const visible=network?transit:useMode?zoneSpots.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
  if(!network&&!landMode&&!pickExtra)visible.push(...districtTags())
+ if(schoolTags().length){
+  // Schools first; projects are only named from near
+  const others=distance<1400?visible.slice():[]
+  visible.length=0
+  visible.push(...schoolTags(),...others,...districtTags())
+ }
  visible.forEach(item=>{
   const {center,group}=item
   const p=center.clone().project(camera)
@@ -927,7 +937,7 @@ function render(){
   label.style.left=x+'px'
   label.style.top=y+'px'
  })
- for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels,districtPins])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
+ for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels,districtPins,schoolPins])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
 }
 function resize(){
  textWidth.clear()
