@@ -45,7 +45,7 @@ function dimTowers(key){
  return mesh
 }
 function dimPlain(key,data){
- const [cx,cz]=aroundAreas[key].mid,few=innerWidth<720,total=data.length/6,rows=[[],[]],spot=new THREE.Object3D()
+ const [cx,cz]=aroundAreas[key].mid,few=lite,total=data.length/6,rows=[[],[]],spot=new THREE.Object3D()
  // Phones get the larger buildings only
  for(let i=0;i<(few?total*.4:total);i++)rows[data[i*6+3]<0?1:0].push(i*6)
  return rows.filter(list=>list.length).map(list=>{
@@ -68,14 +68,14 @@ async function dimGround(key){
   picture.onerror=fail
   picture.src='around/'+key+'.webp?v='+aroundVersion
  })
- const canvas=document.createElement('canvas'),scale=innerWidth<720?.5:1
+ const canvas=document.createElement('canvas'),scale=lite?.5:1
  canvas.width=image.width*scale
  canvas.height=image.height*scale
  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
  const map=new THREE.CanvasTexture(canvas)
  map.colorSpace=THREE.SRGBColorSpace
  map.anisotropy=8
- map.onUpdate=()=>{canvas.width=canvas.height=1}
+ letGo(map,canvas)
  const [x0,z0,x1,z1]=aroundAreas[key].box
  const sheet=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),new THREE.MeshBasicMaterial({map,transparent:true,opacity:.4,depthWrite:false}))
  sheet.rotation.x=-Math.PI/2
@@ -105,7 +105,11 @@ async function fetchAround(key){
 }
 let dimBusy=false
 async function surround(){
- for(const [key,group] of Object.entries(early))group.visible=partOf(key)
+ for(const [key,group] of Object.entries(early)){
+  group.visible=partOf(key)
+  for(const thing of group.children)if(group.visible)thing.userData.draw?.()
+   else if(lite)thing.userData.drop?.()
+ }
  const show=()=>{
   for(const [key,group] of Object.entries(dim.groups)){
    group.visible=!partOf(key)
@@ -116,11 +120,11 @@ async function surround(){
  // The open district comes first; the others follow one by one, nearest first
  if(dimBusy||wides[area]&&wides[area].state!=='ready')return
  dimBusy=true
- const missed=new Set()
+ const missed=new Set(),room=lite?2:99
  while(true){
   const [x,z]=areas[area].aim
   const next=Object.keys(aroundAreas).filter(key=>!dim.state[key]&&!missed.has(key)&&!partOf(key)).sort((a,b)=>Math.hypot(aroundAreas[a].mid[0]-x,aroundAreas[a].mid[1]-z)-Math.hypot(aroundAreas[b].mid[0]-x,aroundAreas[b].mid[1]-z))[0]
-  if(!next)break
+  if(!next||Object.values(dim.state).filter(Boolean).length>=room)break
   if(!await fetchAround(next))missed.add(next)
   show()
   render()

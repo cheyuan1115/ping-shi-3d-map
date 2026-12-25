@@ -118,6 +118,7 @@ function raiseBuildings(name){
   for(const kind of ['position','normal'])geometry.setAttribute(kind,new THREE.Float32BufferAttribute(cell[kind],3))
   const own=key.startsWith('block'),mass=new THREE.Mesh(geometry,own?new THREE.MeshLambertMaterial({color:plainColor}):solid(plainColor))
   mass.castShadow=mass.receiveShadow=true
+  mass.userData.land=true
   wide.group.add(mass)
   if(own){
    mass.userData.block=Number(key.slice(5))
@@ -129,7 +130,7 @@ function raiseBuildings(name){
 function layGround(key){
  const wide=wides[key],land=wide.land()
  const xs=land.edge.map(p=>p[0]),zs=land.edge.map(p=>p[1]),x0=Math.min(...xs),z0=Math.min(...zs)
- const [across,down]=wide.sheets||[2,2],w=(Math.max(...xs)-x0)/across,h=(Math.max(...zs)-z0)/down,finest=innerWidth<720?1:1.45
+ const [across,down]=wide.sheets||[2,2],w=(Math.max(...xs)-x0)/across,h=(Math.max(...zs)-z0)/down,finest=lite?Math.min(1,Math.sqrt((wide.sheets?40e6:16e6)/(w*across*h*down))):1.45
  const boxes=new Map()
  const extent=points=>{
   if(!boxes.has(points)){
@@ -179,11 +180,14 @@ function layGround(key){
   map.colorSpace=THREE.SRGBColorSpace
   map.anisotropy=8
   // The drawing is no longer needed once it is on the graphics card
-  map.onUpdate=()=>{canvas.width=canvas.height=1}
+  letGo(map,canvas)
+  // At once, so that only one drawing is kept at a time
+  if(lite)renderer.initTexture(map)
   const sheet=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
   sheet.rotation.x=-Math.PI/2
   sheet.position.set(x+w/2,.25,z+h/2)
   sheet.renderOrder=-1
+  sheet.userData.land=true
   wide.group.add(sheet)
  }
  ctx=firstContext
@@ -193,8 +197,29 @@ function wideShapes(){
  const wide=wides[area]
  return [...district.buildings.filter((b,i)=>!wide.hidden.has(i)),...greyBuildings.filter(b=>!fringe[area].has(b[1])),...(wide.state==='ready'?wide.land().buildings:[])]
 }
+// Phones keep one district at a time: buildings and ground are made again when it is opened again
+function dropLand(key){
+ const wide=wides[key]
+ for(const mesh of [...wide.group.children].filter(m=>m.userData.land||wide.towers.includes(m))){
+  wide.group.remove(mesh)
+  mesh.geometry.dispose()
+  mesh.material.map&&mesh.userData.land&&mesh.material.map.dispose()
+  const at=blockMeshes.indexOf(mesh)
+  if(at>=0)blockMeshes.splice(at,1)
+ }
+ wide.towers=[]
+ wide.stale=true
+ wide.state='kept'
+}
 function fetchLand(key){
  const wide=wides[key]
+ if(wide.state==='kept'){
+  raiseBuildings(key)
+  layGround(key)
+  wide.state='ready'
+  blockers=null
+  return
+ }
  if(wide.state)return
  wide.state='loading'
  const script=document.createElement('script')
@@ -235,12 +260,13 @@ openWide=()=>{
   wide.group.visible=wide===now
   for(const mesh of fringeMeshes[key])mesh.visible=wide!==now
  }
- scene.fog.density=area==='annan'?.00004:now?.00007:.00026
+ scene.fog.density=area==='annan'||lite&&now?.00004:now?.00007:lite?.00014:.00026
  shade.scale.setScalar(area==='annan'?7:now?3:1)
  shade.position.y=now?.5:.2
  districtMeshes.forEach((mesh,i)=>{mesh.visible=!now?.hidden.has(i)})
  blockers=null
  document.querySelector('#loading').hidden=now?.state!=='loading'
+ if(lite)for(const [key,wide] of Object.entries(wides))if(wide!==now&&wide.state==='ready')dropLand(key)
  if(!now)return
  if(now.stale)joinTowers(now)
  fetchLand(area)

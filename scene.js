@@ -42,8 +42,20 @@ scene.background=new THREE.CanvasTexture(sky)
 scene.background.colorSpace=THREE.SRGBColorSpace
 scene.fog = new THREE.FogExp2(0x1d3a59,0.00026)
 const camera = new THREE.PerspectiveCamera(38,1,10,5500)
+// Phones and tablets close a page that uses too much memory, so they get coarser ground, shadows and picture
+const lite=innerWidth<720||matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<1100
+const fine=lite?1:2
 const renderer = new THREE.WebGLRenderer({antialias:true})
-renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.5:2))
+renderer.domElement.addEventListener('webglcontextlost',e=>{
+ e.preventDefault()
+ const note=document.querySelector('#loading')
+ note.textContent='裝置記憶體不足，畫面中斷。點這裡重新載入'
+ note.hidden=false
+ note.onclick=()=>location.reload()
+})
+// A drawing is no longer needed once it is on the graphics card
+const letGo=(map,canvas)=>{map.onUpdate=()=>{canvas.width=canvas.height=1}}
 document.body.prepend(renderer.domElement)
 const controls = new OrbitControls(camera,renderer.domElement)
 controls.maxPolarAngle = 1.47
@@ -70,7 +82,7 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 renderer.shadowMap.needsUpdate=true
 sun.castShadow=true
-sun.shadow.mapSize.set(4096,4096)
+sun.shadow.mapSize.set(2048*fine,2048*fine)
 sun.shadow.normalBias=.8
 const cube = new THREE.BoxGeometry()
 const materials = new Map()
@@ -88,10 +100,10 @@ function block(x,y,z,w,h,d,material,turn=0){
  return mesh
 }
 const ground=document.createElement('canvas')
-ground.width=ground.height=4096
+ground.width=ground.height=2048*fine
 let ctx=ground.getContext('2d')
-ctx.translate(2048,2048)
-ctx.scale(2,2)
+ctx.scale(fine,fine)
+ctx.translate(1024,1024)
 ctx.fillStyle='#203b54'
 ctx.fillRect(-1024,-1024,2048,2048)
 function path(points){
@@ -153,17 +165,18 @@ drawAmenities()
 const texture=new THREE.CanvasTexture(ground)
 texture.colorSpace=THREE.SRGBColorSpace
 texture.anisotropy=8
+letGo(texture,ground)
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(2048,2048),new THREE.MeshBasicMaterial({map:texture}))
 floor.rotation.x=-Math.PI/2
 scene.add(floor)
 // Ground of the Huweiliao area, slightly above the first one where they overlap
 const south={x:150,z:435,w:1200,h:1720}
 const ground2=document.createElement('canvas')
-ground2.width=south.w*2
-ground2.height=south.h*2
+ground2.width=south.w*fine
+ground2.height=south.h*fine
 const firstContext=ctx
 ctx=ground2.getContext('2d')
-ctx.scale(2,2)
+ctx.scale(fine,fine)
 ctx.translate(-south.x,-south.z)
 ctx.fillStyle='#203b54'
 ctx.fillRect(south.x,south.z,south.w,south.h)
@@ -175,17 +188,34 @@ ctx=firstContext
 const texture2=new THREE.CanvasTexture(ground2)
 texture2.colorSpace=THREE.SRGBColorSpace
 texture2.anisotropy=8
+letGo(texture2,ground2)
 const floor2=new THREE.Mesh(new THREE.PlaneGeometry(south.w,south.h),new THREE.MeshBasicMaterial({map:texture2}))
 floor2.rotation.x=-Math.PI/2
 floor2.position.set(south.x+south.w/2,.1,south.z+south.h/2)
 scene.add(floor2)
 // Ground of the areas from Jiufenzi on, with ponds and channels
+// Each is drawn when its district is opened for the first time
 function layGround(plane,data){
+ const plain=new THREE.Mesh(new THREE.PlaneGeometry(plane.w,plane.h),new THREE.MeshBasicMaterial({color:0x203b54}))
+ plain.rotation.x=-Math.PI/2
+ plain.position.set(plane.x+plane.w/2,.1,plane.z+plane.h/2)
+ plain.userData.draw=()=>{
+  plain.material.map??=groundMap(plane,data)
+  plain.material.color.set(0xffffff)
+  plain.material.needsUpdate=true
+ }
+ plain.userData.drop=()=>{
+  plain.material.map?.dispose()
+  plain.material.map=null
+ }
+ scene.add(plain)
+}
+function groundMap(plane,data){
  const canvas=document.createElement('canvas')
- canvas.width=plane.w*2
- canvas.height=plane.h*2
+ canvas.width=plane.w*fine
+ canvas.height=plane.h*fine
  ctx=canvas.getContext('2d')
- ctx.scale(2,2)
+ ctx.scale(fine,fine)
  ctx.translate(-plane.x,-plane.z)
  ctx.fillStyle='#203b54'
  ctx.fillRect(plane.x,plane.z,plane.w,plane.h)
@@ -207,10 +237,8 @@ function layGround(plane,data){
  const texture=new THREE.CanvasTexture(canvas)
  texture.colorSpace=THREE.SRGBColorSpace
  texture.anisotropy=8
- const plain=new THREE.Mesh(new THREE.PlaneGeometry(plane.w,plane.h),new THREE.MeshBasicMaterial({map:texture}))
- plain.rotation.x=-Math.PI/2
- plain.position.set(plane.x+plane.w/2,.1,plane.z+plane.h/2)
- scene.add(plain)
+ letGo(texture,canvas)
+ return texture
 }
 layGround({x:-6520,z:-3680,w:1620,h:1660},jiufen)
 layGround({x:-4520,z:-3170,w:2060,h:1720},zhengzi)

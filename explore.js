@@ -148,7 +148,34 @@ function blockSummary(b){
  }).join('')
 }
 // history.js holds the sales filed from 2012 to 2020; medians and colours keep to 2021 onwards
-const blockAll=b=>[...pastBlocks[b]||[],...blockSales[b]||[]].sort((x,y)=>x[2]-y[2])
+// It is large and fetched after the map; phones fetch it only when somebody asks for it
+let pastReady=false
+function fetchPast(){
+ if(document.querySelector('#past'))return
+ const script=document.createElement('script')
+ script.id='past'
+ script.src='history.js?v=20270106a'
+ script.onload=()=>{
+  pastReady=true
+  for(const spot of document.querySelectorAll('.past')){
+   if(spot.dataset.block)showBlock(Number(spot.dataset.block))
+   else spot.outerHTML=pastSection(spot.dataset.name)||'<p>2012 至 2020 年沒有成交登錄。</p>'
+  }
+ }
+ script.onerror=()=>{
+  script.remove()
+  for(const button of document.querySelectorAll('.past button'))button.textContent='載入失敗，再試一次'
+ }
+ document.head.append(script)
+}
+if(!lite)fetchPast()
+document.addEventListener('click',e=>{
+ if(!e.target.closest?.('.past button'))return
+ e.target.textContent='載入中…'
+ fetchPast()
+})
+const pastButton=kind=>'<div class="past" '+kind+'><p><button class="allsales">載入 2012 至 2020 年的成交</button></p></div>'
+const blockAll=b=>[...pastReady&&pastBlocks[b]||[],...blockSales[b]||[]].sort((x,y)=>x[2]-y[2])
 function yearTable(title,pairs,unit){
  const years=[...new Set(pairs.map(p=>Math.floor(p[0]/100)))].sort()
  return years.length?'<table><tr><th>'+title+'成交年</th><th>筆數</th><th>'+(unit?'每坪中位數萬':'總價中位數萬')+'</th></tr>'+years.map(y=>{
@@ -157,6 +184,7 @@ function yearTable(title,pairs,unit){
  }).join('')+'</table>':''
 }
 function pastSection(name){
+ if(!pastReady)return pastButton('data-name="'+name+'"')
  const rows=pastSales[name]
  if(!rows)return ''
  const house=houses.has(name)
@@ -165,10 +193,10 @@ function pastSection(name){
 }
 function showBlock(b){
  selected=-1
- const all=blockAll(b).reverse()
+ const all=blockAll(b).reverse(),since=pastReady?'2012':'2021'
  details.innerHTML='<button aria-label="關閉">×</button><b>'+blockNames[b]+'街廓</b><p>'+zones[zoneOfBlock(b)][0]+'</p>'+
  (all.length?(blockSales[b]?blockSummary(b):'<p>2021 年起沒有成交，以下是更早的紀錄。</p>')+yearTable('透天',all.filter(r=>!r[8]&&r[1]==='透天').map(r=>[r[2],r[6]]))+yearTable('大樓與華廈',all.filter(r=>!r[8]&&r[1]!=='透天'&&r[3]).map(r=>[r[2],r[3]]),1)+
- '<p><b class="lotname">2012 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>2012 年起沒有成屋成交登錄。</p>')+
+ '<p><b class="lotname">'+since+' 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>'+since+' 年起沒有成屋成交登錄。</p>')+(pastReady?'':pastButton('data-block="'+b+'"'))+
  '<small>內政部實價登錄成屋資料，登記至 '+salesThrough+'，每月自動更新 3 次。依門牌歸入街廓，* 不計入中位數。透天總價受地坪、屋齡、裝修影響，筆數少時中位數僅供參考。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
@@ -258,7 +286,7 @@ function showHouses(i){
  const name=projects[i][0],s=priceStats(name)
  selected=-1
  if(!s){
-  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
+  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(!pastReady?'2021 年起沒有可計入行情的成交。':pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
   openDetails()
   return
  }
