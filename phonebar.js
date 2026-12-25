@@ -1,5 +1,6 @@
 // On a phone one row on top holds the district, the function menu and the search;
-// everything else waits in a menu that closes after a choice, so the map keeps the screen
+// everything else waits in a menu that closes after a choice, so the map keeps the screen.
+// On a wide screen only the districts are in a menu
 {
 const small=matchMedia('(max-width:720px),(max-height:480px)')
 const $=q=>document.querySelector(q)
@@ -11,7 +12,7 @@ const modes=['use','sunlight','price','rank','amenities','land','metro'].map(id=
 const moved=[$('#plan'),$('#names'),nav.querySelector('a')]
 off.setAttribute('aria-label','關閉目前功能')
 for(const key of [areaKey,modeKey])key.setAttribute('aria-expanded','false')
-bar.append(areaKey,modeKey,off)
+bar.append(modeKey,off)
 credit.textContent=footer.textContent.replace('右鍵平移 · 滾動縮放','雙指平移、縮放')
 let hint=0
 function menu(which){
@@ -35,7 +36,8 @@ off.onclick=()=>{
  menu('')
 }
 transit.addEventListener('click',e=>{
- if(small.matches&&e.target.closest('button,a'))menu('')
+ const key=e.target.closest('button,a')
+ if(key&&key!==areaKey)menu('')
 })
 addEventListener('pointerdown',e=>{
  if(document.body.dataset.menu&&!e.target.closest('#bar,#transit'))menu('')
@@ -51,6 +53,7 @@ new MutationObserver(()=>{
 function arrange(){
  if(small.matches){
   header.after(bar)
+  bar.prepend(areaKey)
   bar.append(search)
   extra.append(...moved)
   transit.append(extra,credit)
@@ -62,6 +65,7 @@ function arrange(){
   credit.remove()
   menu('')
  }
+ if(!small.matches)transit.prepend(areaKey)
  label()
 }
 // A panel covers the lower part of the screen: move the middle of the view up by half of it
