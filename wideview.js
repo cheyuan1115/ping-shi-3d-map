@@ -1,11 +1,11 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
 // streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js, yongkang-land.js, rende-land.js, gueiren-land.js, shanhua-land.js) are only fetched when the area is opened.
 const wides={
- east:{name:'東區',file:'east-land.js?v=20270103d',land:()=>eastLand,from:'barclay'},
- west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
- north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'zhengzi'},
- south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'},
- coast:{name:'安平區',file:'coast-land.js?v=20270102b',land:()=>coastLand,from:'anping',within:'anping'},
+ east:{name:'東區',file:'east-land.js?v=20270113b',land:()=>eastLand,from:'barclay'},
+ west:{name:'中西區',file:'west-land.js?v=20270113b',land:()=>westLand,from:'west'},
+ north:{name:'北區',file:'north-land.js?v=20270113b',land:()=>northLand,from:'zhengzi'},
+ south:{name:'南區',file:'south-land.js?v=20270113b',land:()=>southLand,from:'south'},
+ coast:{name:'安平區',file:'coast-land.js?v=20270113b',land:()=>coastLand,from:'anping',within:'anping'},
  // A very large district: the ground is drawn in more sheets, finer where people live
  annan:{name:'安南區',file:'annan-land.js?v=20270103a',land:()=>annanLand,from:'jiufen',within:'jiufen',sheets:[14,8]},
  yongkang:{name:'永康區',file:'yongkang-land.js?v=20270107a',land:()=>yongkangLand,from:'yongkang',sheets:[7,7]},
