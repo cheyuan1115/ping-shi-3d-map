@@ -43,7 +43,7 @@ JIUFEN |= {k.upper(): v for k, v in ANNAN.items()}
 ANNAN_STREETS = re.compile('.')
 # Yongkang District: names must match in full
 # Block numbers of the districts outside the old city, first and last
-OUTER_BLOCKS = {'永康區': (6172, 8573), '仁德區': (8574, 9216), '歸仁區': (9217, 9626), '善化區': (9627, 10413)}
+OUTER_BLOCKS = {'永康區': (6172, 8573), '仁德區': (8574, 9216), '歸仁區': (9217, 9626), '善化區': (9627, 10413), '新化區': (10414, 10722)}
 YONGKANG = {n: n for n in (
          '三發橋', '上宇LINK', '上富格', '上賦園', '上賦大苑', '伯捷HOKI', '佳晟家和', '佳晟家康', '佳順永康', '創兆恬覓', '勝利', '勝美AI', '呈豐日日18', '呈豐日日27', '呈豐日日28', '呈豐日日32',
          '和宜世界園', '和發幸福成', '國泰仰睦', '大聚', '安居樂業．永康富強', '家家富富2', '家建築', '富凰琢青', '富品邸3', '寓見南科', '恆鵬朗朗', '日晟恬恬', '昌益綠園', '昌益綠邸', '昕暉景寬', '昕願景',
@@ -90,6 +90,13 @@ SHANHUA |= {
          '良茂合心城-心美館': '良茂合心城心美館', '雙璽': '謙大華', '齊全1': '齊全B棟'}
 SHANHUA = {k.upper(): v for k, v in SHANHUA.items()}
 SHANHUA_STREETS = re.compile('.')
+# Xinhua District: names must match in full
+XINHUA = {n: n for n in (
+         '南霸天高科技智慧園區', '天闊', '宜悅', '富凰3.0', '居易白', '新化首席', '東拾麗緻15', '永鄰6', '白樓2璞域', '白樓3璞墅', '聽心苑', '聽心苑2', '蒔暙', '長築白樓1', '順利騰峰')}
+XINHUA |= {
+         '協奏曲2期': '協奏曲2', '協奏曲3期': '協奏曲3華廈區', '尚暘天?': '尚暘天', '市心city': '市心CITY', '恬恬3': '日晟恬恬III', '皇邑': '皇邑（新化）華廈區'}
+XINHUA = {k.upper(): v for k, v in XINHUA.items()}
+XINHUA_STREETS = re.compile('.')
 # North District: names must match in full
 NORTH = {n.upper(): n for n in ('遠雄北府苑', '藏美表參道', '遠雄新源邸', '西門大院', '國泰原美', 'ONE G+', '好意園26期', '富玉聚', '允將花園城市', '允將海安', '欣府城-進士樓',
                                 '欣府城-一品樓', '晴川', '佳鋐郡', '華苑舞', '席揚琉白', '富煜拾美', '日東昇成美', '城之樹', '成大之森', '成大市', '建築家Premium7')}
@@ -122,7 +129,7 @@ for _name, _c in COMMUNITIES.items():
         for _n in _numbers.split():
             DOORS[_street + _n].append(_name)
 PATTERNS = {n: re.compile(c['address']) for n, c in COMMUNITIES.items() if 'address' in c}
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js, south.js, coast.js, annan.js, yongkang.js, rende.js, gueiren.js, shanhua.js)
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js, south.js, coast.js, annan.js, yongkang.js, rende.js, gueiren.js, shanhua.js, xinhua.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
@@ -187,7 +194,18 @@ def short_address(text):
         text = re.sub('^[^路街巷段號]*?[0-9]+鄰', '', text)
         text = re.sub(r'^([^路街巷段號0-9]{2,3})(\d{1,2})(街|路)', lambda m: m[1] + ordinal(int(m[2])) + m[3], text)
         text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)
-    text = text.replace('臺南市', '').replace('東區', '').replace('安南區', '').replace('永康區', '').replace('仁德區', '').replace('歸仁區', '').replace('善化區', '')
+    if re.match('[臺台]南市新化區', text):
+        # Some rows repeat the district or name the neighbouring one, and villages were 村 before 2010
+        text = re.sub('^(?:[臺台]南市|台南|新化區|善化鎮|善化區|新化鎮|新化區|新市區|新巿區)+', '', text)
+        text = text.replace('\ueda0', '文')
+        text = re.sub('^[^路街巷段號]{1,3}(?:里|(?<!新)村)(?:[0-9一二三四五六七八九十]+鄰)?', '', text)
+        text = re.sub('^[^路街巷段號]*?[0-9]+鄰', '', text)
+        text = re.sub('^(?:\\(那\\)|[?]z?|\ue122|那)拔林路?', '那拔林', text)
+        text = re.sub('^(頂山|竹子)[?\ue0a7脚腳]*~?路?(?=[0-9])', '\\1腳', text)
+        text = re.sub('^新和[?\ue22b庒庄]+', '新和庄', text).replace('茄苳坑', '茄冬坑')
+        text = re.sub(r'^([^路街巷段號0-9]{2,3})(\d{1,2})(街|路)', lambda m: m[1] + ordinal(int(m[2])) + m[3], text)
+        text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)
+    text = text.replace('臺南市', '').replace('東區', '').replace('安南區', '').replace('永康區', '').replace('仁德區', '').replace('歸仁區', '').replace('善化區', '').replace('新化區', '')
     found = re.search(r'^(.*?)(\d+)(?:之(\d+)號|號之(\d+)|號)', text)
     return found[1] + found[2] + ''.join('-' + x for x in found.groups()[2:] if x) if found else text
 
@@ -227,7 +245,7 @@ def unit_of(row):
     text = row['土地位置建物門牌'].translate(NARROW).replace(' ', '')
     rest = re.sub(r'^.*?號', '', text)
     if not rest:
-        return re.sub(r'^臺南市(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化)區', '', text)
+        return re.sub(r'^臺南市(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化|新化)區', '', text)
     return numerals(rest)
 
 
@@ -245,6 +263,17 @@ def rooms_of(row):
     return ''.join(n + k for n, k in zip(counts, '房廳衛') if n != '0')
 
 
+# Projects that sell flats and whole houses under one name, told apart by type or number of floors
+VARIANTS = {
+    '皇邑（新化）華廈區': (('透天', '皇邑（新化）透天區'),),
+    '協奏曲3華廈區': (('透天', '協奏曲3透天區'), ('5', '協奏曲3公寓區')),
+}
+
+
+def variant(row, name):
+    return next((v for test, v in VARIANTS.get(name, ()) if test in (row['建物型態'][:2], row.get('總樓層數'))), name)
+
+
 def presale_of(row):
     name = (row.get('建案名稱') or '').strip().upper()
     if '安南區' in row['土地位置建物門牌']:
@@ -260,6 +289,8 @@ def presale_of(row):
         return GUEIREN.get(name)
     if '南市善化區' in row['土地位置建物門牌']:
         return SHANHUA.get(name)
+    if '南市新化區' in row['土地位置建物門牌']:
+        return variant(row, XINHUA.get(name))
     if '南市北區' in row['土地位置建物門牌']:
         return NORTH.get(name)
     if '南市安平區' in row['土地位置建物門牌']:
@@ -290,7 +321,7 @@ def relevant(text, kind, source):
         raise SystemExit('Unexpected columns in ' + source)
     for row in reader:
         district = row['鄉鎮市區']
-        streets = {'安南區': ANNAN_STREETS, '永康區': YONGKANG_STREETS, '仁德區': RENDE_STREETS, '歸仁區': GUEIREN_STREETS, '善化區': SHANHUA_STREETS, '北區': NORTH_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS, '南區': SOUTH_STREETS}.get(district)
+        streets = {'安南區': ANNAN_STREETS, '永康區': YONGKANG_STREETS, '仁德區': RENDE_STREETS, '歸仁區': GUEIREN_STREETS, '善化區': SHANHUA_STREETS, '新化區': XINHUA_STREETS, '北區': NORTH_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS, '南區': SOUTH_STREETS}.get(district)
         if streets:
             # Files before the third quarter of 2021 leave the district out of the address
             if district not in row['土地位置建物門牌']:
@@ -436,7 +467,8 @@ def build(rows):
         price = round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1)
         area = round((number(row, '建物移轉總面積平方公尺') - number(row, '車位移轉總面積平方公尺')) / 3.305785, 1)
         total = round(int(row['總價元']) / 1e4)
-        house = COMMUNITIES.get(name, {}).get('house')
+        # Whole houses sold before they have an address are not listed as communities yet
+        house = COMMUNITIES[name].get('house') if name in COMMUNITIES else row['建物型態'].startswith('透天')
         floor = 0 if house else floor_number(row['移轉層次'])
         extra = [unit_of(row), rooms_of(row), round(number(row, '車位總價元') / 1e4)]
         reason = ('解約' if row['解約情形'] else '特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註'])
@@ -520,7 +552,7 @@ def build_blocks(rows):
         reason = ('特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註']) else '資料不全' if area <= 0
                   else '非整戶' if kind == '透天' and (total < 500 or area < 15) else '')
         built = row['建築完成年月'].zfill(7)[:3]
-        table[block].append([re.sub('^臺南市?(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化)區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
+        table[block].append([re.sub('^臺南市?(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化|新化)區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
                              int(date[:3]) * 100 + 191100 + int(date[3:5]), round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1),
                              round(area, 1), round(number(row, '土地移轉總面積平方公尺') / 3.305785, 1), total,
                              int(built) + 1911 if built.isdigit() and int(built) else 0, reason])
