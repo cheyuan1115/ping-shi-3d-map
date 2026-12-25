@@ -6,6 +6,8 @@ file is out. Nothing is written when a download is broken or the totals drop.
 """
 import collections, csv, datetime, functools, io, json, os, re, statistics, subprocess, sys, tempfile, zipfile
 
+import plots
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORE = os.path.join(ROOT, 'data', 'sales.csv')
 SITE = 'https://plvr.land.moi.gov.tw/'
@@ -252,7 +254,7 @@ def quarter_of(end):
     return '%dS%d' % (published.year - 1911, (published.month + 2) // 3)
 
 
-def update_store(rows):
+def update_store(rows, others):
     have = {r['來源'] for r in rows}
     page = fetch('DownloadHistory_ajax_list').decode('utf-8', 'replace')
     paths = ['DownloadHistory?type=history&fileName=' + d for d in sorted(set(re.findall(r"""['"](20\d{6})['"]""", page)))]
@@ -268,7 +270,9 @@ def update_store(rows):
         source = end.strftime('%Y%m%d')
         if source in have or quarter_of(end) in have:
             continue
-        new = [r for kind in 'ab' for r in relevant(archive.read('d_lvr_land_%s.csv' % kind).decode('utf-8-sig', 'replace'), kind, source)]
+        texts = {kind: archive.read('d_lvr_land_%s.csv' % kind).decode('utf-8-sig', 'replace') for kind in 'ab'}
+        new = [r for kind in 'ab' for r in relevant(texts[kind], kind, source)]
+        others += [r for kind in 'ab' for r in plots.pick(texts[kind], kind, source, sys.modules[__name__])]
         # A marker keeps releases without relevant rows from being fetched as new again.
         rows += new or [dict.fromkeys(FIELDS, '') | {'來源': source}]
         have.add(source)
@@ -297,8 +301,9 @@ def update_store(rows):
         # The last release date is kept as a marker for the date shown on the map.
         rows = [r for r in rows if r['來源'] not in sources] + new
         rows.append(dict.fromkeys(FIELDS, '') | {'來源': max(sources)})
+        others = [r for r in others if r['來源'] not in sources] + [r for kind in 'ab' for r in plots.pick(files[kind], kind, season, sys.modules[__name__])]
         print('season', season, 'replaced', before, 'rows with', len(new))
-    return rows
+    return rows, others
 
 
 def floor_number(text):
@@ -460,16 +465,22 @@ def main():
     rows = []
     with open(STORE, encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))
+    with open(plots.STORE, encoding='utf-8', newline='') as f:
+        others = list(csv.DictReader(f))
     old_rows = list(rows)
     old = build(rows)
     if '--offline' not in sys.argv:
-        rows = update_store(rows)
+        rows, others = update_store(rows, others)
     sales, aside, units, other, later = build(rows)
     for name in old[2]:
         before = len(old[0][name]) + len(old[1][name])
         after = len(sales[name]) + len(aside[name])
-        if after < before * .98:
+        # A few rows may go: a presale contract is dropped once the finished home is filed
+        if after < before * .9 - 3:
             raise SystemExit('%s dropped from %d to %d rows; nothing written' % (name, before, after))
+    count = lambda table: sum(map(len, table[0].values())) + sum(map(len, table[1].values()))
+    if count((sales, aside)) < count(old) * .99:
+        raise SystemExit('Project sales dropped; nothing written')
     old_blocks, blocks = sum(map(len, build_blocks(list(old_rows)).values())), build_blocks(rows)
     if sum(map(len, blocks.values())) < old_blocks * .98:
         raise SystemExit('Block sales dropped; nothing written')
@@ -490,6 +501,7 @@ def main():
             '// Completed homes sold in each block outside Ping-shi since 2021. Row: address, type, year and month, price per ping, floor area (ping),\n'
             '// land (ping), total (10,000 TWD), year built, reason when left out of the medians.\n'
             'const blockSales={\n' + ',\n'.join(' %d:%s' % (i, json.dumps(blocks[i], ensure_ascii=False, separators=(',', ':'))) for i in sorted(blocks)) + '\n}\n')
+    placed, lost = plots.write(others, sys.modules[__name__])
     with open(STORE, 'w', encoding='utf-8', newline='') as f:
         writer = csv.DictWriter(f, FIELDS, lineterminator='\n')
         writer.writeheader()
@@ -502,10 +514,14 @@ def main():
     page, count = re.subn(r'prices\.js(\?v=\w+)?"', 'prices.js?v=%s-%d"' % (through, sum(map(len, sales.values())) + sum(map(len, blocks.values()))), re.sub(r'prices\.js\?v=[\w-]+"', 'prices.js"', page))
     if count != 1:
         raise SystemExit('prices.js is not linked once in index.html')
+    page, count = re.subn(r'data-plots="[^"]*"', 'data-plots="%s-%d"' % (through, placed + lost), page)
+    if count != 1:
+        raise SystemExit('data-plots is not in index.html once')
     with open(index, 'w', encoding='utf-8', newline='') as f:
         f.write(page)
     lines = ['登記資料至 ' + through] + ['%s：%d 筆，中位數 %.1f 萬元／坪，登錄 %d 戶' % (n, len(sales[n]) + len(aside[n]), statistics.median(r[3] for r in sales[n]) if sales[n] else 0, units[n]) for n in order]
     lines.append('街廓成交：%d 筆，%d 個街廓' % (sum(map(len, blocks.values())), len(blocks)))
+    lines.append('土地、車位與其他成交：%d 筆，另有 %d 筆位置不明' % (placed, lost))
     lines += ['未對應到地圖：%s（%d 筆）' % item for item in other.most_common()]
     print('\n'.join(lines))
     if os.environ.get('GITHUB_STEP_SUMMARY'):

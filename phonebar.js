@@ -64,6 +64,18 @@ function arrange(){
  }
  label()
 }
+// A panel covers the lower part of the screen: move the middle of the view up by half of it
+const sheets=[...document.querySelectorAll('.tool,#sun')]
+function centre(){
+ const open=small.matches&&sheets.find(s=>!s.hidden),up=open?Math.round(open.offsetHeight/2):0
+ if(up)camera.setViewOffset(innerWidth,innerHeight,0,up,innerWidth,innerHeight)
+ else if(camera.view?.enabled)camera.clearViewOffset()
+ else return
+ render()
+}
+const watch=new MutationObserver(()=>setTimeout(centre,60))
+for(const sheet of sheets)watch.observe(sheet,{attributes:true,attributeFilter:['hidden']})
+addEventListener('resize',()=>setTimeout(centre,60))
 small.addEventListener('change',arrange)
 arrange()
 }

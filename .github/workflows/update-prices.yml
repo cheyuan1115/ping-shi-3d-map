@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add data/sales.csv data/rank.csv prices.js rank.js index.html
+          git add data/plots.csv plots.js data/sales.csv data/rank.csv prices.js rank.js index.html
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
