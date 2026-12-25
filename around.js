@@ -1,8 +1,8 @@
 // Dim surroundings: the districts around the open one, so that it does not float on its own.
 // around/<area>.webp is the ground, around/<area>.bin the plain buildings as boxes: x and z from the middle (1/3 m), width (0.1 m; negative where
 // the Ping-shi model has the same building), depth, height (0.1 m), angle (0.001 rad), largest first. Towers come from "projects".
-const aroundVersion='20270110a'
-const aroundAreas={core:{box:[-1024,-1024,1350,2155],mid:[163,566]},east:{box:[-2600,-741,1354,3956],mid:[-623,1608]},west:{box:[-7034,-1392,-2456,1540],mid:[-4745,74]},north:{box:[-6153,-3038,-276,-245],mid:[-3214,-1641]},south:{box:[-7596,696,-1978,9263],mid:[-4787,4980]},coast:{box:[-9790,-1144,-5044,2758],mid:[-7417,807]},annan:{box:[-16584,-9765,1157,-288],mid:[-7713,-5026]},yongkang:{box:[-2788,-8064,5766,496],mid:[1489,-3784]},rende:{box:[-4563,-190,3992,11203],mid:[-285,5507]}}
+const aroundVersion='20270111a'
+const aroundAreas={core:{box:[-1024,-1024,1350,2155],mid:[163,566]},east:{box:[-2600,-741,1354,3956],mid:[-623,1608]},west:{box:[-7034,-1392,-2456,1540],mid:[-4745,74]},north:{box:[-6153,-3038,-276,-245],mid:[-3214,-1641]},south:{box:[-7596,696,-1978,9263],mid:[-4787,4980]},coast:{box:[-9790,-1144,-5044,2758],mid:[-7417,807]},annan:{box:[-16584,-9765,1157,-288],mid:[-7713,-5026]},yongkang:{box:[-2788,-8064,5766,496],mid:[1489,-3784]},rende:{box:[-4563,-190,3992,11203],mid:[-285,5507]},gueiren:{box:[2552,-2323,9312,11065],mid:[5932,4371]}}
 const dim={plain:new THREE.MeshLambertMaterial({color:0x2c4358}),tower:new THREE.MeshLambertMaterial({color:0x3c566d}),groups:{},state:{}}
 const dimBox=new THREE.BoxGeometry(1,1,1).translate(0,.5,0)
 // One floor under everything, so that no area ends in a visible edge
@@ -61,7 +61,7 @@ function dimPlain(key,data){
  })
 }
 // A name for each dim district, in the middle of the part of it that is in view; a click opens it
-const dimNames={east:['東區','core','east'],west:['中西區','west'],north:['北區','north'],south:['南區','south'],coast:['安平區','coast'],annan:['安南區','annan'],yongkang:['永康區','yongkang'],rende:['仁德區','rende']}
+const dimNames={east:['東區','core','east'],west:['中西區','west'],north:['北區','north'],south:['南區','south'],coast:['安平區','coast'],annan:['安南區','annan'],yongkang:['永康區','yongkang'],rende:['仁德區','rende'],gueiren:['歸仁區','gueiren']}
 for(const [key,[name,...parts]] of Object.entries(dimNames)){
  const label=document.createElement('button')
  label.className='label region'

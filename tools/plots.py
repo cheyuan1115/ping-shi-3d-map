@@ -50,7 +50,7 @@ def beside(kind, key, number, reach):
 
 def parcel(district, text):
     """(zone, 0 for the parcel itself or 1 for its neighbour) or None"""
-    text = text.translate(WIDE).replace(' ', '')
+    text = text.translate(WIDE).replace(' ', '').replace('9ab7豬厝', '\ueac2豬厝')
     found = re.search(r'(?:.*[市區])?([^市區]+?段(?:[^\d地]*小段)?)(\d+(?:-\d+)?)地號', text)
     if not found:
         return None
