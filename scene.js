@@ -400,7 +400,7 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
  label.className='label'
  label.textContent=name
  label.onclick=()=>focusProject(i)
- document.querySelector('#labels').append(label)
+ label.hidden=true
  groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
  const center=new THREE.Vector3()
  const before=scene.children.length
@@ -510,7 +510,7 @@ for(const item of landLabels.slice(1,4)){
  const label=item.label.cloneNode(true)
  label.onclick=item.label.onclick
  label.className='label'
- container.append(label)
+ label.hidden=true
  const center=item.center.clone()
  center.y=35
  stations.push({label,center})
@@ -536,7 +536,7 @@ const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
  const label=document.createElement('button')
  label.className='label facility'+([5,7,8,11].includes(i)?' planning':'')
  label.textContent=name
- container.append(label)
+ label.hidden=true
  facilityGroups[Object.keys(areas).indexOf(facilityArea(i))].append(new Option(name,i))
  label.onclick=()=>{
   selected=-1
@@ -713,7 +713,7 @@ const useLabels=zones.map(([code,use,,,points],i)=>{
  label.style.setProperty('--use',uses[use][1])
  label.textContent=code+'｜'+uses[use][0]
  label.onclick=()=>showZone(i)
- container.append(label)
+ label.hidden=true
  const [x,z]=zoneCenter(points)
  return {label,use,area:zoneRegion(i),center:new THREE.Vector3(x,4,z)}
 })
@@ -793,6 +793,8 @@ function render(){
   let y=(1-p.y)*innerHeight/2-8
   const off=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]
   if(off)return
+  // Only names that are shown enter the page: laying out thousands of them took iPhones many seconds and closed the page
+  if(!label.isConnected)container.append(label)
   if(!item.width)label.hidden=false
   const anchor=y
   const half=(item.width||(item.width=label.offsetWidth))/2

@@ -273,7 +273,7 @@ for(const [name,x,z] of [['中西區',-3300,1000],['東區',-1250,1000],['北區
  label.textContent=name
  metroPins.push({label,place:true,center:new THREE.Vector3(x,0,z)})
 }
-for(const pin of metroPins)container.append(pin.label)
+for(const pin of metroPins)pin.label.hidden=true
 {
  const pick=(ray)=>{
   const limit=controls.getDistance()*.011

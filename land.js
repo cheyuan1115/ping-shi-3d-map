@@ -50,7 +50,7 @@ function createLandLabels(){
    details.querySelector('button').onclick=()=>details.hidden=true
    details.scrollTop=0
   }
-  container.append(label)
+  label.hidden=true
   return {label,center:new THREE.Vector3(x,4,z)}
  })
 }
