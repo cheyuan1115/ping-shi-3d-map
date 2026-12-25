@@ -6,7 +6,7 @@ const aroundAreas={core:{box:[-1024,-1024,1350,2155],mid:[163,566]},east:{box:[-
 const dim={plain:new THREE.MeshLambertMaterial({color:0x2c4358}),tower:new THREE.MeshLambertMaterial({color:0x3c566d}),groups:{},state:{}}
 const dimBox=new THREE.BoxGeometry(1,1,1).translate(0,.5,0)
 // One floor under everything, so that no area ends in a visible edge
-const base=new THREE.Mesh(new THREE.PlaneGeometry(60000,60000),new THREE.MeshBasicMaterial({color:0x203b54}))
+const base=new THREE.Mesh(new THREE.PlaneGeometry(300000,300000),new THREE.MeshBasicMaterial({color:0x203b54}))
 base.rotation.x=-Math.PI/2
 base.position.y=-2
 scene.add(base)
@@ -18,7 +18,7 @@ const early={core:new THREE.Group(),east:new THREE.Group(),north:new THREE.Group
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
   return [key,Math.min(...xs)-150,Math.max(...xs)+150,Math.min(...zs)-150,Math.max(...zs)+150]
  })
- const apart=new Set([shade,heat,base,...Object.values(wides).map(w=>w.group)])
+ const apart=new Set([shade,heat,base,metroGroup,metroRoads,...Object.values(wides).map(w=>w.group)])
  const box=new THREE.Box3(),spot=new THREE.Vector3(),place=new THREE.Matrix4()
  for(const thing of [...scene.children]){
   if(apart.has(thing)||!thing.isMesh&&!thing.isGroup&&!thing.isLine)continue

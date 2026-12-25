@@ -471,7 +471,12 @@ function overview(top=false){
 
 document.querySelector('#plan').onclick=()=>overview(true)
 const container=document.querySelector('#labels')
-const stations=buildTransit()
+const stations=[]
+// Filled by metroview.js: names of lines and stations
+const metroPins=[]
+let fitMetro=()=>{}
+let openMetro=()=>{}
+let metroOpen=()=>false
 const landLabels=createLandLabels()
 for(const item of landLabels.slice(1,4)){
  const label=item.label.cloneNode(true)
@@ -482,22 +487,7 @@ for(const item of landLabels.slice(1,4)){
  center.y=35
  stations.push({label,center})
 }
-const stops=document.createElement('optgroup')
-stops.label='車站'
-list.append(stops)
-for(const item of stations.slice(0,2)){
- stops.append(new Option(item.label.textContent,item.label.textContent))
-}
-list.onchange=()=>{
- const station=stations.find(s=>s.label.textContent===list.value)
- if(station){
-  setArea('pingshi')
-  if(landMode||facilityMode||useMode)switchLand(false)
-  station.group.visible=true
-  document.querySelector('#blue').setAttribute('aria-pressed','true')
-  station.label.click()
- }else focusProject(list.value===''?-1:Number(list.value))
-}
+list.onchange=()=>focusProject(list.value===''?-1:Number(list.value))
 const facilityButton=document.querySelector('#amenities')
 const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
@@ -583,7 +573,7 @@ function setArea(next){
  area=next
  document.querySelector('header b').textContent=areas[area].title
  for(const b of document.querySelectorAll('[data-area]'))b.setAttribute('aria-pressed',String(b.dataset.area===area))
- for(const id of ['land','blue','green'])document.getElementById(id).hidden=area!=='pingshi'
+ landButton.hidden=area!=='pingshi'
  openWide()
  shade.position.x=areas[area].aim[0]
  shade.position.z=areas[area].aim[1]
@@ -739,18 +729,19 @@ function showLegend(){
 showLegend()
 function render(){
  // A whole district is seen from far away, so the depth range follows the distance
- const near=isWide(area)?Math.max(10,Math.min(70,camera.position.distanceTo(controls.target)/60)):10,far=isWide(area)?15000:5500
+ const distance=camera.position.distanceTo(controls.target),network=metroOpen()
+ const near=network?Math.max(10,distance/60):isWide(area)?Math.max(10,Math.min(70,distance/60)):10,far=network?distance*2+20000:isWide(area)?15000:5500
  if(camera.near!==near||camera.far!==far){
   camera.near=near
   camera.far=far
   camera.updateProjectionMatrix()
  }
+ fitMetro(distance)
  renderer.render(scene,camera)
  document.querySelector('#compass').style.transform='rotate('+controls.getAzimuthalAngle()+'rad)'
  const used=[]
  const buildings=[...labels,...stations]
  const here=item=>shows(item.area||'pingshi')
- const distance=camera.position.distanceTo(controls.target)
  // From afar a whole district only names its taller buildings
  const crowded=item=>isWide(area)&&item.top&&(distance>1300&&item.plain||distance>2600&&item.top<14||distance>1800&&item.top<8)
  // Labels to show; the others are hidden at the end, so that only changes reach the page
@@ -764,7 +755,9 @@ function render(){
   if(facilityMode)return i<16||distance<850
   return i<8||distance<500
  })
- const visible=useMode?useLabels.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...publicPins]
+ // The network shows its lines first, then the main stations and, from nearer, all of them
+ const transit=network?[...metroPins.filter(p=>p.tag&&!p.area),...metroPins.filter(p=>p.main),...metroPins.filter(p=>p.place&&distance>5000),...metroPins.filter(p=>p.stop&&!p.main&&distance<16000)]:selected<0&&!sunMode?metroPins.filter(p=>p.area&&shows(p.area)&&(p.tag?p.area===area&&distance>500:distance<5500||p.main)):[]
+ const visible=network?transit:useMode?useLabels.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
  visible.forEach(item=>{
   const {center,label,group}=item
   const p=center.clone().project(camera)
@@ -786,10 +779,10 @@ function render(){
   label.style.left=x+'px'
   label.style.top=y+'px'
  })
- for(const list of [labels,stations,landLabels,useLabels,amenityLabels])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
+ for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
 }
 function resize(){
- for(const item of [...labels,...stations,...landLabels,...amenityLabels,...useLabels])item.width=0
+ for(const item of [...labels,...stations,...metroPins,...landLabels,...amenityLabels,...useLabels])item.width=0
  renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()
@@ -817,12 +810,6 @@ function openView(){
   controls.target.set(-160,0,55)
   camera.position.set(-160,Math.max(1630,860/camera.aspect),56)
   controls.update()
- }else if(view==='B04'||view==='B05'){
-  if(landMode||facilityMode||useMode)switchLand(false)
-  const station=stations[view==='B04'?0:1]
-  station.group.visible=true
-  document.querySelector('#blue').setAttribute('aria-pressed','true')
-  station.label.click()
  }
 }
 window.addEventListener('hashchange',openView)

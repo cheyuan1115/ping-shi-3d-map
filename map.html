@@ -9,7 +9,7 @@
 :root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}*{box-sizing:border-box}body{margin:0;background:#0c1722;color:#edf4fa}#map{position:fixed;inset:0}.glass{background:rgba(12,24,37,.91);border:1px solid rgba(196,220,240,.17);box-shadow:0 16px 50px #06111d66;backdrop-filter:blur(16px)}.top{position:fixed;z-index:2;left:20px;top:18px;width:min(360px,calc(100vw - 40px));padding:19px 20px 16px;border-radius:18px}.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#86c4df;font-weight:700}.top h1{font-size:25px;line-height:1.22;margin:8px 0 6px;letter-spacing:.01em}.sub{font-size:13px;color:#b5c5d1}.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tag{font-size:12px;border:1px solid #ffffff20;border-radius:99px;padding:6px 9px;color:#dce7ee}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.side{position:fixed;z-index:2;right:20px;top:18px;width:330px;max-height:calc(100vh - 36px);overflow:auto;border-radius:18px;padding:15px}.side h2{font-size:14px;margin:2px 4px 10px;color:#d9e8f1}.project{display:block;width:100%;text-align:left;color:inherit;font:inherit;background:#ffffff08;border:1px solid #ffffff12;border-radius:12px;padding:12px;margin:7px 0;cursor:pointer;transition:.18s}.project:hover,.project:focus-visible{background:#ffffff12;border-color:#8bcce4;outline:none;transform:translateY(-1px)}.row{display:flex;align-items:center;gap:9px}.badge{font-size:11px;font-weight:800;border-radius:6px;padding:3px 6px;background:#214359;color:#bce8f7;min-width:31px;text-align:center}.name{font-weight:700;font-size:13px}.meta{font-size:12px;color:#b5c4cf;margin:6px 0 0 40px;line-height:1.45}.status{color:#91d9bb}.note{font-size:11px;line-height:1.5;color:#99abb8;border-top:1px solid #ffffff16;padding:12px 4px 2px;margin-top:10px}.controls{position:fixed;z-index:2;bottom:18px;left:20px;padding:10px 13px;border-radius:12px;color:#c9d7e1;font-size:12px}.maplibregl-ctrl-group{background:#142637!important;border:1px solid #ffffff24!important}.maplibregl-ctrl button span{filter:invert(1)}.maplibregl-popup-content{background:#102333;color:#eef6fb;border:1px solid #ffffff24;border-radius:12px;padding:13px 15px;box-shadow:0 12px 40px #0008}.maplibregl-popup-tip{border-top-color:#102333!important}.pop-title{font-size:14px;font-weight:700;margin-bottom:5px}.pop-copy{font-size:12px;color:#c5d4de;line-height:1.5}.maplibregl-ctrl-attrib{background:#102333cc!important;color:#dce6ec!important}.maplibregl-ctrl-attrib a{color:#a8d9ed!important}@media(max-width:760px){.top{left:12px;top:12px;padding:14px 15px;width:calc(100vw - 24px)}.top h1{font-size:21px}.side{left:12px;right:12px;top:auto;bottom:56px;width:auto;max-height:30vh;padding:10px}.side h2{display:none}.project{display:inline-block;vertical-align:top;width:calc(50% - 7px);margin:3px}.meta{margin-left:0}.note{display:none}.controls{left:12px;bottom:12px}}
 </style>
 </head>
-<body><script src="metro.js"></script><div id="map"></div>
+<body><script src="metro.js?v=20270105a"></script><div id="map"></div>
 
 <style>
 .top{width:auto;padding:14px}.top h1{font-size:20px;margin:0 0 8px}
@@ -93,18 +93,18 @@ function resizeLabels(){
 map.on('load',()=>{
  const toCoordinates=([x,z])=>[120.2364+x/102500,22.995-z/110750]
  for(const line of transitLines){
-  const color=line.id==='blue'?'#0772d0':'#018457'
-  map.addLayer({id:line.id,type:'line',source:{type:'geojson',data:{
-   type:'Feature',properties:{},geometry:{type:'LineString',coordinates:line.path.map(toCoordinates)}
-  }},paint:{'line-color':color,'line-width':5,'line-opacity':.85,...(line.id==='green'?{'line-dasharray':[2,1]}:{})}})
-  for(const [title,x,z,copy,url] of line.stops){
+  line.paths.forEach(([kind,points],i)=>map.addLayer({id:line.id+i,type:'line',source:{type:'geojson',data:{
+   type:'Feature',properties:{},geometry:{type:'LineString',coordinates:points.map(toCoordinates)}
+  }},paint:{'line-color':line.color,'line-width':5,'line-opacity':.85,...(kind==='up'?{}:{'line-dasharray':[2,1]})}}))
+  for(const [code,name,x,z,,place] of line.stops){
    const pin=document.createElement('button')
    pin.className='pin'
-   pin.style.background=color
-   pin.textContent=title
+   pin.style.background='#12344c'
+   pin.style.borderColor=line.color
+   pin.textContent=code+' '+name
    pin.onclick=e=>{
     e.stopPropagation()
-    popup.setLngLat(toCoordinates([x,z])).setHTML('<strong>'+title+'</strong><p>'+copy+' 站體位置示意。</p><a href="'+url+'" target="_blank" rel="noopener">市府規劃資料</a>').addTo(map)
+    popup.setLngLat(toCoordinates([x,z])).setHTML('<strong>'+code+' '+name+'（'+line.name+'）</strong><p>'+place+'。預計動工：'+line.start+'。預計完工：'+line.end+'。站體位置示意。</p><a href="'+line.links[0][1]+'" target="_blank" rel="noopener">'+line.links[0][0]+'</a>').addTo(map)
    }
    new maplibregl.Marker({element:pin,anchor:'top'}).setLngLat(toCoordinates([x,z])).addTo(map)
   }
@@ -113,4 +113,4 @@ map.on('load',()=>{
 map.on('zoom',resizeLabels)
 resetView()
 resizeLabels()
-</script></body></html>
+</script></body></html>
