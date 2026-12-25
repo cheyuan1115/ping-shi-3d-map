@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><base href="../"><script>try{if(localStorage.map3dStep&&localStorage.map3dLevel>1&&!/full/.test(location.search)){localStorage.removeItem('map3dStep');location.replace('map.html')}}catch{}</script><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
+<title>平實園區、東區、中西區、北區、南區、安平區與安南區｜建築模型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0c1c31;color:#edf7ff;font:16px system-ui,sans-serif}canvas{display:block}header,nav,article,footer,#labels{position:fixed}header,article,nav{background:#07192bec;border:1px solid #62809970;border-radius:15px;box-shadow:0 8px 30px #03122566}header{left:16px;top:16px;padding:13px 18px}b{font-size:20px}small{font-size:13px;color:#b9d0de;display:block;margin-top:5px}button,select,a{color:inherit;font:inherit;cursor:pointer}button,select,nav a{border:0;border-radius:9px;background:#19334c;padding:9px 12px;text-decoration:none}button:hover,button:focus,nav a:hover{background:#67e3ca;color:#062033}nav{bottom:30px;left:50%;transform:translateX(-50%);display:flex;white-space:nowrap;padding:6px;gap:5px}select{position:fixed;top:16px;right:16px;border:1px solid #6b879c}footer{bottom:4px;left:10px;font-size:12px;text-shadow:0 1px 3px black}#labels{inset:0;pointer-events:none}.label{position:absolute;padding:3px 6px;border-radius:5px;border-bottom:2px solid #73dcca;background:#071725df;font-size:14px;white-space:nowrap;pointer-events:auto;transform:translate(-50%,-100%)}article{right:16px;top:70px;width:330px;padding:16px;max-height:65vh;overflow:auto}article button{float:right;padding:1px 8px}article a{color:#81ebd6}table{width:100%;font-size:14px;text-align:left;border-collapse:collapse;margin:12px 0}td,th{border-bottom:1px solid #38516b;padding:6px 2px}p{line-height:1.55;font-size:14px}#compass{position:fixed;right:26px;bottom:97px;color:#9cf6e9;font-weight:bold;text-shadow:0 1px 5px black;pointer-events:none}
+@media(max-width:720px){header{left:6px;top:6px;padding:8px}b{font-size:16px}small{font-size:12px}select{right:6px;top:6px;width:112px;font-size:14px}.label{font-size:12px}nav button,nav a{font-size:13px;padding:8px 6px}article{top:auto;bottom:87px;right:6px;width:min(330px,96vw);max-height:36vh}footer{font-size:10px}}
+
+#transit{position:fixed;left:16px;top:98px;display:flex;gap:6px}
+#transit button{font-size:14px;background:#07192bf5;border:1px solid currentColor}
+#blue{color:#79cdff}#green{color:#75efb1}
+#transit button[aria-pressed=false]{color:#bac8d1;text-decoration:line-through}
+.station{border:1px solid currentColor;font-weight:bold;background:#061425}
+@media(max-width:720px){#transit{top:66px;left:6px}#transit button{font-size:12px;padding:5px}}
+.label::after{content:"";position:absolute;top:100%;left:50%;height:var(--stem,0);width:1px;background:#b1dbdf99;pointer-events:none}.lot{color:#ffe6a9;border-color:#f5c469}#land[aria-pressed=false]{text-decoration:none}#land[aria-pressed=true]{color:#ffda86}
+#amenities[aria-pressed]{color:#96f7dd;text-decoration:none}
+#amenities[aria-pressed=true]{background:#95f7d5;color:#102934}
+.label.facility{background:#083f3f;color:#d5fff1;border-color:#6bf6c8}
+.label.planning{background:#674829;color:#fff1cc;border-color:#ffd680}
+#facilityList{position:fixed;top:151px;left:16px;right:auto;width:208px}
+#facilityList[hidden]{display:none}
+@media(max-width:720px){#transit{gap:3px}#transit button{padding:6px 4px}#facilityList{left:6px;top:101px;width:155px}}
+#transit #use,#transit #amenities,#transit #land{text-decoration:none}
+#transit #use{color:#ffd76b}#transit #amenities{color:#96f7dd}#transit #land{color:#ffda86}
+#transit #use[aria-pressed=true]{background:#ffd76b;color:#2b2207}#transit #amenities[aria-pressed=true]{background:#95f7d5;color:#102934}#transit #land[aria-pressed=true]{background:#f5c469;color:#2b2207}
+#transit #sunlight{color:#ffc27a;text-decoration:none}#transit #sunlight[aria-pressed=true]{background:#ffb25c;color:#2b1a05}
+#sun{position:fixed;left:16px;bottom:34px;width:340px;padding:12px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
+#sun[hidden],#legend[hidden]{display:none}
+#sun div{display:flex;align-items:center;gap:6px;margin-bottom:9px}
+#sun button{padding:6px 8px;font-size:13px;white-space:nowrap}#sun button[aria-pressed=true]{background:#ffb25c;color:#2b1a05}
+#sun [type=date]{flex:1;min-width:0;font:inherit;font-size:13px;padding:5px;border:0;border-radius:8px;background:#19334c;color:inherit;color-scheme:dark}
+#sun [type=range]{flex:1;min-width:0;accent-color:#ffb25c}
+#sun output{flex:1;line-height:1.5;font-size:13px}#sun output b{font-size:17px}
+#sun div:last-of-type{margin:0}#sun label{font-size:13px}
+#sun .scale{display:none;align-items:center;gap:8px;margin:9px 0 0;font-size:12px}#sun.heat .scale{display:flex}
+#sun .scale i{flex:1;height:9px;border-radius:5px;background:linear-gradient(90deg,#26326e,#3078aa,#78be8c,#fad75a,#ff963c)}
+#transit{flex-wrap:wrap;max-width:calc(100vw - 230px)}
+#transit #price{color:#ff9f9a;text-decoration:none}
+#transit #price[aria-pressed=true]{background:#ff9f9a;color:#33100e}
+#timeline{display:flex;align-items:center;gap:7px;padding:0 11px;border:1px solid #b9d0de;border-radius:9px;background:#07192bf5;font-size:14px;min-height:36px}
+#timeline input{width:110px;accent-color:#e8f3fa}#yearText{min-width:62px;font-weight:bold}
+article summary{cursor:pointer;padding:9px 0;font-weight:bold}.tool .tenure,.tenure{display:inline-block;flex:none;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:bold;background:#46586a;color:#e8f3fa}.tool .own,.own{background:#8fe3b5;color:#0d2a1c}.tool .lease,.lease{background:#ffc27a;color:#33200a}.meter{display:block;height:7px;margin:6px 0;border-radius:4px;background:#2a4259;overflow:hidden}.meter i{display:block;height:100%;background:#8fe3b5}.tool{position:fixed;left:16px;bottom:34px;width:290px;padding:12px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
+.tool[hidden],.tool [hidden]{display:none}.tool>b{font-size:15px}.tool>small{font-size:12px;line-height:1.5}
+.tool button{display:flex;width:100%;align-items:baseline;gap:8px;margin-top:4px;padding:6px 9px;text-align:left}.tool button span{flex:1}.tool button b{font-size:15px}.tool button small{display:inline;margin:0;min-width:46px;text-align:right}.tool button:hover small{color:inherit}
+.tool .scale{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:12px}.tool .scale i{flex:1;height:9px;border-radius:5px}
+.warm{background:linear-gradient(90deg,#26326e,#3078aa,#78be8c,#fad75a,#ff963c)}
+#legend{position:fixed;left:16px;bottom:34px;width:176px;padding:8px;border:1px solid #62809970;border-radius:13px;background:#07192bec;box-shadow:0 8px 30px #03122566;font-size:14px}
+#legend summary{cursor:pointer;padding:3px 6px;font-weight:bold}
+#legend button{display:block;width:100%;padding:4px 6px;margin-top:2px;background:none;text-align:left;font-size:14px}
+#legend button:hover,#legend button:focus-visible{background:#19334c;color:inherit}
+#legend button[aria-pressed=true]{background:#2a4c6c}
+#legend small{padding:0 6px;font-size:11px;line-height:1.45}
+.swatch{display:inline-block;width:13px;height:13px;margin-right:8px;border-radius:3px;vertical-align:-1px}
+.lotname{font-size:15px;color:#ffe6a9}
+.label.zone{border-bottom-width:3px;border-color:var(--use)}
+@media(max-width:720px){#transit{flex-wrap:wrap;max-width:calc(100vw - 12px)}#transit{max-width:calc(100vw - 12px)}#timeline{font-size:12px;min-height:30px;padding:0 7px}#timeline input{width:88px}#facilityList{top:172px}.tool{left:6px;right:6px;bottom:84px;width:auto;padding:9px}#pricePanel>small{display:none}#pricePanel button{padding:3px 8px;font-size:13px}.tool:not([hidden])~article{bottom:auto;top:172px;max-height:36vh}#sun{left:6px;right:6px;bottom:84px;width:auto;padding:9px}#sun:not([hidden])~article{bottom:auto;top:172px;max-height:34vh}#legend{left:6px;bottom:84px;width:142px;padding:5px;font-size:12px}#legend button{font-size:12px;padding:3px 5px}}
+#areas{display:flex;border:1px solid #b9d0de;border-radius:9px;overflow:hidden}#transit #areas button{border:0;border-radius:0;color:#e8f3fa;text-decoration:none}#transit #areas button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}
+#transit button[hidden],#legend button[hidden]{display:none}#houses{margin-top:12px}.tool{max-height:calc(100vh - 230px);overflow:auto;color-scheme:dark}#houses>b{font-size:15px}
+@media(max-width:720px){.tool{max-height:32vh}}article{color-scheme:dark}article .allsales{float:none}article .dense{font-size:13px}article .dense td:last-child,article .dense td:first-child{white-space:nowrap}article .dense small{margin:0;font-size:11px}
+#views{display:flex;gap:5px;margin-bottom:8px}.tool #views button{display:block;flex:1;margin:0;text-align:center;padding:5px}.tool #views button[aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}.tool .group{margin:10px 0 2px;font-size:13px;color:#ffe6a9}.tool .sell{flex-wrap:wrap}.tool .sell .meter{flex:1 0 100%;height:5px;margin:0}
+@media(max-width:720px){#areas{flex-wrap:wrap;max-width:100%}footer{max-width:100vw}}#labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}#labels .label:not(.place){pointer-events:auto}#transit #metro{color:#83d7ff;text-decoration:none}#transit #metro[aria-pressed=true]{background:#83d7ff;color:#0b2438}#metroAll{margin:6px 0}.metroLine{display:flex;gap:8px;align-items:flex-start;border-top:1px solid #ffffff22;padding:7px 0}.metroLine input{position:static;margin:5px 0 0;width:17px;height:17px;flex:none}.metroLine button{flex:1;text-align:left;background:none;border:0;padding:0;font-size:15px;white-space:normal}#metroPanel .metroLine small{float:none;margin:0;text-align:left;display:block;font-size:13px;line-height:1.5}#metroPanel .metroLine .when{color:#ffe39a}.swatch{display:inline-block;width:18px;height:7px;border-radius:4px;margin-right:7px;vertical-align:middle}.metroTag{border:2px solid var(--line)!important;color:#fff!important;font-weight:bold}.place{pointer-events:none;background:none!important;border:0!important;box-shadow:none!important;color:#a9c0d0!important;font-size:14px}.place:after,.place:before{display:none!important}article th{white-space:nowrap;text-align:left;vertical-align:top;padding-right:10px}
+#transit #rank{color:#c9b8ff;text-decoration:none}#transit #rank[aria-pressed=true]{background:#c9b8ff;color:#1e1442}
+#districtMode[hidden]{display:none}#districtMode,.board .kinds{display:flex;gap:5px;margin:6px 0;align-items:center}.board .kinds i{flex:1}.board .modes button,#districtMode button{flex:1;text-align:center}#districtMode button,.board .kinds button{width:auto;margin:0;padding:5px 8px;font-size:12px;white-space:nowrap}.board .kinds select,.board .kinds input{position:static;flex:1;min-width:0;width:50%;margin:0;padding:6px;font-size:14px;box-sizing:border-box;background:#17334d;color:#e8f3fa;border:1px solid #62809970;border-radius:7px}#districtMode [aria-pressed=true],.board .kinds [aria-pressed=true],.board th [aria-pressed=true]{background:#c9b8ff;color:#1e1442}.board table{width:100%;font-size:13px}.board :is(td,th){padding:5px 2px}.board :is(td,th):nth-child(n+3){text-align:right;white-space:nowrap}.board th button{float:none;line-height:1.25;display:inline;width:auto;margin:0;padding:3px;border:0;background:none;color:inherit;font-weight:bold;font-size:12px;white-space:nowrap}.board td:nth-child(2){white-space:normal;text-align:left}.board td small{display:block;margin:0;font-size:11px}.board tr[data-i]{cursor:pointer}.board tr[data-i]:hover,.board tr[data-i]:focus{background:#2a4c6c}.board td.on{color:#c9b8ff;font-weight:bold}.pages{display:flex;gap:5px}.tool .pages button{display:block;flex:1;margin:0;padding:6px;text-align:center}.tool .pages [aria-pressed=true]{background:#e8f3fa;color:#0c1c31;font-weight:bold}#rankBy{position:static;width:100%;margin:8px 0 4px;font-size:14px}#rankPanel{width:350px}#rankTable{font-size:14px;margin:4px 0 10px}#rankTable th,#rankTable td{padding:6px 3px;text-align:right}#rankTable :is(th,td):nth-child(2){text-align:left}#rankTable tbody tr{cursor:pointer}#rankTable tbody tr:hover,#rankTable tbody tr:focus{background:#2a4c6c}.tool #rankTable th button{display:inline;width:auto;margin:0;padding:3px 5px;background:none;font-weight:bold;font-size:13px;white-space:nowrap}.tool #rankTable th button[aria-pressed=true]{background:#c9b8ff;color:#1e1442}#rankTable .on{color:#d9ccff;font-weight:bold}#rankTable .few td{color:#9fb3c2;text-align:left}@media(max-width:720px){#rankPanel{width:auto}}#projectRank :is(td,th):nth-child(n+3){text-align:right}#projectRank td,#projectRank th{padding:5px 2px}#projectRank small{display:block}#projectRank button{float:none;padding:3px;background:none;font-weight:bold;font-size:12px;white-space:nowrap}#projectRank button[aria-pressed=true]{background:#c9b8ff;color:#1e1442}#projectRank .on{color:#d9ccff;font-weight:bold}#priceSort{display:flex;gap:5px;margin:8px 0}.tool #priceSort button{display:block;flex:1;margin:0;padding:4px;text-align:center}.tool #priceSort button[aria-pressed=true]{background:#ff9f9a;color:#33100e;font-weight:bold}article button.go{float:none;padding:6px 10px;margin:0 6px 6px 0}
+#loading{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:12px;background:#07192bec;border:1px solid #62809970}#loading[hidden]{display:none}#lighter{position:fixed;left:8px;right:8px;bottom:150px;padding:10px 14px;border-radius:12px;background:#07192bf2;border:1px solid #ffd36b;font-size:14px;line-height:1.6;z-index:5}#lighter button{float:right}#lighter a{color:#8fd0ff}</style>
+<div id="labels"></div><div id="loading" hidden>建物載入中…</div>
+<header><b>平實園區 · 建築模型</b><small>長寬與棟位估算｜點建築看尺寸</small></header>
+<select aria-label="建案與車站"><option value="">建案與車站</option></select>
+<div id="compass">▲ N</div>
+<div id="transit">
+<span id="areas" role="group" aria-label="區域"><button data-area="pingshi" aria-pressed="true">平實</button><button data-area="huwei" aria-pressed="false">虎尾寮</button><button data-area="east" aria-pressed="false">東區</button><button data-area="west" aria-pressed="false">中西區</button><button data-area="north" aria-pressed="false">北區</button><button data-area="south" aria-pressed="false">南區</button><button data-area="coast" aria-pressed="false">安平區</button><button data-area="annan" aria-pressed="false">安南區</button></span>
+<button id="use" aria-pressed="false">土地用途</button><button id="sunlight" aria-pressed="false">日照模擬</button><button id="price" aria-pressed="false">實價登錄</button><button id="rank" aria-pressed="false">全台南排行</button><button id="amenities" aria-pressed="false">公共設施</button><button id="land" aria-pressed="false">土地權屬</button><button id="metro" aria-pressed="false">捷運路網</button>
+<label id="timeline">完工 <input id="year" type="range" min="2026" max="2033" value="2033" step="1" aria-label="顯示到哪一年的建物"><span id="yearText">全部建案</span></label>
+</div>
+<section id="sun" aria-label="日照模擬" hidden>
+<div><input id="sunDate" type="date" min="2000-01-01" max="2099-12-31" aria-label="日期"><button data-day="03-20">春分</button><button data-day="06-21">夏至</button><button data-day="09-23">秋分</button><button data-day="12-22">冬至</button></div>
+<div><button id="sunPlay">播放</button><input id="sunTime" type="range" min="300" max="1140" value="600" step="1" aria-label="時間"></div>
+<div><output></output><label><input id="sunHeat" type="checkbox"> 整天時數</label></div>
+<p class="scale"><span>0</span><i></i><span>10 小時以上</span></p>
+</section><section id="pricePanel" class="tool" aria-label="實價登錄" hidden>
+<div id="views" role="group" aria-label="顯示內容"><button data-view="price" aria-pressed="true">行情</button><button data-view="sell" aria-pressed="false">銷售狀況</button></div>
+<div id="priceView"><div id="priceSort" role="group" aria-label="排行依據"><button data-sort="top" aria-pressed="true">最高單價</button><button data-sort="median" aria-pressed="false">中位單價</button><button data-sort="dear" aria-pressed="false">最高總價</button><button data-sort="total" aria-pressed="false">中位總價</button></div><b id="flatTitle">大樓｜每坪最高價（萬元）</b><div id="priceList"></div>
+<p class="scale"><span>25</span><i class="warm"></i><span>70</span></p>
+<div id="houses" hidden><b id="houseTitle">透天｜每戶總價中位數（萬元）</b><div id="houseList"></div>
+<p class="scale"><span>1,500</span><i class="warm"></i><span>5,500</span></p></div>
+<small><span id="blockNote" hidden>點任一街廓可看 2012 年起逐筆成交，街廓顏色為 2021 年起的透天總價中位數。</span>大樓樓面顏色為該樓層成交中位數，灰色沒有登錄。<span id="flatNote">國城寳實分棟計算，其他為全案合計。</span><span id="through"></span></small></div>
+<div id="sellView" hidden><b>已登錄成交的戶數比例</b><p class="scale"><span>0%</span><i class="warm"></i><span>100%</span></p><div id="sellList"></div><small>總戶數含店面，來源見各案說明。已登錄是實價登錄出現過的戶數，已扣解約與同戶重複。登錄約晚 1 個月，地主保留戶也不會登錄，所以不等於實際銷售率。國城寳實不含公宅。</small></div>
+</section><section id="rankPanel" class="tool" aria-label="全台南排行榜" hidden>
+<div class="pages" role="group" aria-label="排行內容"><button data-rank="cityPage" aria-pressed="true">建案排行</button><button data-rank="districtPage" aria-pressed="false">各區比較</button></div>
+<div id="cityPage"><div id="cityRank"></div><small id="cityNote"></small></div>
+<div id="districtPage" hidden><select id="rankBy" aria-label="排行依據"></select>
+<div class="kinds" id="districtMode"></div><table id="rankTable"><thead></thead><tbody></tbody></table><small id="rankNote"></small></div>
+</section>
+<section id="metroPanel" class="tool" aria-label="台南捷運路網" hidden>
+<b>台南捷運路網</b><button id="metroAll">顯示全部路線</button><div id="metroList"></div>
+<small>2026 年 12 月 25 日查核。目前沒有任何一條線通車，主體工程也都還沒動工。實線為高架，短虛線為地下，黃線與橘線的長虛線只是大概走向。遠期構想（棕線、紫線、佳里、玉井、灣裡延伸）沒有公布路線，未畫。底圖道路 © OpenStreetMap contributors。</small>
+</section><select id="facilityList" aria-label="公共設施清單" hidden><option>選擇公共設施</option></select><details id="legend"><summary>土地用途</summary></details><article hidden></article>
+<nav><button id="reset">全景</button><button id="plan">正北俯視</button><button id="names">隱藏案名</button><a href="map.html">街道定位</a></nav>
+<footer>拖曳旋轉 · 右鍵平移 · 滾動縮放　<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>　建物輪廓：內政部國土測繪中心，虎尾寮、九份子多假設 4 層，安南區為其三維模型；其他區依市府計畫圖</footer>
+<script src="three.min.js?v=20261224c"></script><script src="orbit.js?v=20261224c"></script><script src="streets.js?v=20261224c"></script><script src="projects.js?v=20261224c"></script><script src="metro.js?v=20270105a"></script><script src="zoning.js?v=20261228a"></script><script src="huwei.js?v=20261225a"></script><script src="jiufen.js?v=20261225a"></script><script src="zhengzi.js?v=20261225b"></script><script src="anping.js?v=20261226a"></script><script src="barclay.js?v=20261227a"></script><script src="east.js?v=20270103d"></script><script src="west.js?v=20261229a"></script><script src="north.js?v=20261230a"></script><script src="south.js?v=20270101a"></script><script src="coast.js?v=20270102b"></script><script src="annan.js?v=20270103a"></script><script src="land.js?v=20270106b"></script><script src="facilities.js?v=20261224c"></script><script src="scene.js?v=20270106c"></script><script src="wideview.js?v=20270106c"></script><script src="sunlight.js?v=20270103c"></script><script src="prices.js?v=20261210-103380"></script><script src="explore.js?v=20270106a"></script><script src="rank.js?v=20261210-bf2be8c5e8"></script><script src="ranking.js?v=20270103a"></script><script src="metroview.js?v=20270106b"></script><script src="around.js?v=20270106c"></script>

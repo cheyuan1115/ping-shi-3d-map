@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>手機檢測</title>
+<style>body{margin:0;background:#0c1c31;color:#edf7ff;font:15px/1.5 system-ui}iframe{position:fixed;left:0;top:0;width:100%;height:45%;border:0}#log{position:fixed;left:0;right:0;bottom:0;height:54%;overflow:auto;padding:8px 14px;box-sizing:border-box;border-top:2px solid #83d7ff}h1{font-size:18px;margin:0}</style>
+<div id="log"></div>
+<script>
+const T=[['data','資料檔'],['scene','3D 場景'],['wide','分區與日照'],['prices','實價資料'],['cards','卡片與排行'],['metro','捷運'],['all','全部'],['onlyprices','只有實價資料'],['noselect','場景，不放選單'],['nodraw','場景，不畫圖'],['nolabels','場景，不放名牌']]
+const read=()=>{try{return JSON.parse(localStorage.getItem('map3dTest'))||{r:{}}}catch{return {r:{}}}}
+let s=read()
+if(location.search.includes('again')){s={r:{}};history.replaceState(0,'',location.pathname)}
+const save=()=>localStorage.setItem('map3dTest',JSON.stringify(s)),clean=()=>{for(const k of ['map3dStep','map3dLevel'])localStorage.removeItem(k)}
+if(s.now){s.r[s.now]='掛掉';s.now=null}
+clean();save()
+const log=document.querySelector('#log'),wait=ms=>new Promise(r=>setTimeout(r,ms))
+function show(now){
+ const done=T.every(([k])=>s.r[k])
+ log.innerHTML='<h1>'+(done?'✅ 測試完成，請截圖給我':'檢測中，請不要關閉（約 1 分鐘）')+'</h1>'+(done?'':'如果出現「無法開啟」，請再點一次同一個連結，會接著測。')+'<br>'+T.map(([k,n],i)=>(i<9?'0':'')+(i+1)+'. '+n+'：'+(k===now?'測試中…':s.r[k]||'－')).join('<br>')+'<br><small>'+navigator.userAgent.replace(/.*?\((.*?)\).*?(CriOS\S*|Version\S*).*/,'$1 $2')+' '+innerWidth+'x'+innerHeight+'</small>'+(done?'<br><a style="color:#83d7ff" href="?again">重測</a>':'')
+}
+;(async()=>{
+ show()
+ for(const [k] of T){
+  if(s.r[k])continue
+  s.now=k
+  save()
+  show(k)
+  await wait(400)
+  const f=document.createElement('iframe'),t=Date.now()
+  let error=''
+  await new Promise(done=>{
+   f.onload=done
+   setTimeout(done,40000)
+   f.src=k+'.html?full'
+   document.body.prepend(f)
+   f.contentWindow.addEventListener('error',e=>error=e.message)
+  })
+  const load=((Date.now()-t)/1000).toFixed(1)
+  await wait(4000)
+  f.remove()
+  s.r[k]='正常 '+load+' 秒'
+  s.now=null
+  clean()
+  save()
+  show()
+  await wait(1200)
+ }
+ show()
+})()
+</script></html>
