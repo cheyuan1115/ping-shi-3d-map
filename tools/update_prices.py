@@ -18,7 +18,7 @@ PRESALE = {'國城': '國城寳實', '浩瀚': '浩瀚無極', '厚森': '平實
 # The rest of the East District: names must match in full
 EAST = {n.upper(): n for n in ('宏福悅', '松之苑', '昕視界', '和宜仁和', '佳鋐首邑', '國泰磐耘', '貝森朵夫第10期', '皇鼎森琚', '大謙', '巷寓所', '郡騰吾與森', '松下幸之住',
                                '仁和琢白', '理白', '旭墅6', 'Sunny Life', 'IN-1', '聿川町', '郡騰慕光', '呈豐日日 33')}
-EAST |= {'邰欣地堡70': '邰欣地堡70期', '僑昱SUNNY  LIFE': 'Sunny Life'}
+EAST |= {'大璽': '惠丞大璽', '裕璽': '惠丞裕璽', '邰欣地堡70': '邰欣地堡70期', '僑昱SUNNY  LIFE': 'Sunny Life'}
 # Annan District names around Jiufenzi must match in full, because several builders reuse short names there
 JIUFEN = {n: n for n in ('湖映白', '悅讀耶魯', '一字寬', '一字得', '皇龍天韻', '海富深見', '太穩森居', '璞日', '河睦', '艾美館No.8', '永龍羅馬VA5', '臺邦悅河恬',
                          '臺邦悅河閑', '水律川', '水晴川', '水雲川', '佳展大景', '詠泉津', '山豐海富E+', '水岸青', 'THE LEHUO 樂活', '邰欣地堡67期', '邰欣地堡69期',

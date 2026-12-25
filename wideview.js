@@ -1,7 +1,7 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
 // streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js) are only fetched when the area is opened.
 const wides={
- east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
+ east:{name:'東區',file:'east-land.js?v=20270103d',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
  north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'zhengzi'},
  south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'},
