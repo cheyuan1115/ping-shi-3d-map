@@ -45,9 +45,8 @@ function dimTowers(key){
  return mesh
 }
 function dimPlain(key,data){
- const [cx,cz]=aroundAreas[key].mid,few=lite,total=data.length/6,rows=[[],[]],spot=new THREE.Object3D()
- // Phones get the larger buildings only
- for(let i=0;i<(few?total*.4:total);i++)rows[data[i*6+3]<0?1:0].push(i*6)
+ const [cx,cz]=aroundAreas[key].mid,total=data.length/6,rows=[[],[]],spot=new THREE.Object3D()
+ for(let i=0;i<total;i++)rows[data[i*6+3]<0?1:0].push(i*6)
  return rows.filter(list=>list.length).map(list=>{
   const mesh=new THREE.InstancedMesh(dimBox,dim.plain,list.length)
   mesh.userData.twice=data[list[0]+3]<0
@@ -68,9 +67,9 @@ async function dimGround(key){
   picture.onerror=fail
   picture.src='around/'+key+'.webp?v='+aroundVersion
  })
- const canvas=document.createElement('canvas'),scale=lite?.5:1
- canvas.width=image.width*scale
- canvas.height=image.height*scale
+ const canvas=document.createElement('canvas')
+ canvas.width=image.width
+ canvas.height=image.height
  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
  const map=new THREE.CanvasTexture(canvas)
  map.colorSpace=THREE.SRGBColorSpace
@@ -117,14 +116,16 @@ async function surround(){
   }
  }
  show()
+ // Phones go without: it was drawn right before they closed the page
+ if(lite)return
  // The open district comes first; the others follow one by one, nearest first
  if(dimBusy||wides[area]&&wides[area].state!=='ready')return
  dimBusy=true
- const missed=new Set(),room=lite?2:99
+ const missed=new Set()
  while(true){
   const [x,z]=areas[area].aim
   const next=Object.keys(aroundAreas).filter(key=>!dim.state[key]&&!missed.has(key)&&!partOf(key)).sort((a,b)=>Math.hypot(aroundAreas[a].mid[0]-x,aroundAreas[a].mid[1]-z)-Math.hypot(aroundAreas[b].mid[0]-x,aroundAreas[b].mid[1]-z))[0]
-  if(!next||Object.values(dim.state).filter(Boolean).length>=room)break
+  if(!next)break
   if(!await fetchAround(next))missed.add(next)
   show()
   render()
@@ -140,3 +141,4 @@ async function surround(){
  }
 }
 surround()
+step('地圖已開')

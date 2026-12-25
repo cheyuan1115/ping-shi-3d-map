@@ -43,10 +43,40 @@ scene.background.colorSpace=THREE.SRGBColorSpace
 scene.fog = new THREE.FogExp2(0x1d3a59,0.00026)
 const camera = new THREE.PerspectiveCamera(38,1,10,5500)
 // Phones and tablets close a page that uses too much memory, so they get coarser ground, shadows and picture
-const lite=innerWidth<720||matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<1100
-const fine=lite?1:2
-const renderer = new THREE.WebGLRenderer({antialias:true})
-renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.5:2))
+const phone=innerWidth<720||matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<1100
+// A phone closes the page without a word. The last step is kept meanwhile, so the next visit starts lighter and tells where it stopped
+const keep={
+ get:name=>{try{return JSON.parse(localStorage.getItem('map3d'+name))}catch{return null}},
+ set:(name,value)=>{try{value===null?localStorage.removeItem('map3d'+name):localStorage.setItem('map3d'+name,JSON.stringify(value))}catch{}}
+}
+if(location.search.includes('full'))for(const name of ['Step','Level'])keep.set(name,null)
+const stopped=phone?keep.get('Step'):null
+const level=!phone?0:Math.min(2,(keep.get('Level')||0)+(stopped?1:0))
+const lite=phone
+let lastStep='開始'
+const opened=Date.now()
+function step(name){
+ if(!phone)return
+ lastStep=name||lastStep
+ if(!document.hidden)keep.set('Step',[lastStep,Math.round((Date.now()-opened)/1000)])
+}
+if(phone){
+ if(stopped)keep.set('Level',level)
+ step('建立地圖')
+ setInterval(step,2000)
+ addEventListener('pagehide',()=>keep.set('Step',null))
+ document.addEventListener('visibilitychange',()=>document.hidden?keep.set('Step',null):step())
+ if(level){
+  const note=document.createElement('div')
+  note.id='lighter'
+  note.innerHTML='<button aria-label="關閉">×</button>已改用輕量畫面'+(stopped?'<br>上次停在：'+stopped[0]+'，第 '+stopped[1]+' 秒':'')+(level>1?'<br><a href="map.html">仍打不開時，改看平面地圖</a>':'')
+  note.firstChild.onclick=()=>note.remove()
+  document.body.append(note)
+ }
+}
+const fine=lite?level>1?.5:1:2
+const renderer = new THREE.WebGLRenderer({antialias:!level})
+renderer.setPixelRatio(Math.min(devicePixelRatio,level?1:lite?1.5:2))
 renderer.domElement.addEventListener('webglcontextlost',e=>{
  e.preventDefault()
  const note=document.querySelector('#loading')
@@ -77,12 +107,12 @@ function plainLight(){
  placeSun(-420*k,600*k,384*k)
 }
 plainLight()
-renderer.shadowMap.enabled=true
+renderer.shadowMap.enabled=!level
 renderer.shadowMap.type=THREE.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 renderer.shadowMap.needsUpdate=true
 sun.castShadow=true
-sun.shadow.mapSize.set(2048*fine,2048*fine)
+sun.shadow.mapSize.setScalar(lite?1024:4096)
 sun.shadow.normalBias=.8
 const cube = new THREE.BoxGeometry()
 const materials = new Map()
@@ -259,6 +289,29 @@ for(const [height,points] of district.buildings){
  scene.add(mass)
  districtMeshes.push(mass)
 }
+// Walls and flat roof of a plain building, added to the lists of its block
+function clockwise(outline){
+ let turn=0
+ outline.forEach(([x,z],i)=>{
+  const [a,b]=outline[(i+1)%outline.length]
+  turn+=x*b-a*z
+ })
+ return turn>0?outline:[...outline].reverse()
+}
+function raise({position,normal},height,points){
+ points.forEach(([x,z],i)=>{
+  const [a,b]=points[(i+1)%points.length],long=Math.hypot(a-x,b-z)||1,nx=(b-z)/long,nz=(x-a)/long
+  position.push(x,0,z,x,height,z,a,height,b,x,0,z,a,height,b,a,0,b)
+  for(let k=0;k<6;k++)normal.push(nx,0,nz)
+ })
+ for(const face of THREE.ShapeUtils.triangulateShape(points.map(([x,z])=>new THREE.Vector2(x,-z)),[])){
+  const [p,q,r]=face.map(i=>points[i]),up=(q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1])<0
+  for(const [x,z] of up?[p,q,r]:[p,r,q]){
+   position.push(x,height,z)
+   normal.push(0,1,0)
+  }
+ }
+}
 // Outlines of one residential block form one mesh, so the price view can colour it. Others are joined in 120 m cells.
 const blockMeshes=[]
 const plainColor=0x5b7d9b
@@ -276,11 +329,8 @@ const fringe={
 const fringeMeshes={east:[],west:[],north:[],south:[],coast:[],annan:[]}
 for(const [height,points,block] of greyBuildings){
  const key=block>=0?'block'+block:fringe.east.has(points)?'east':fringe.west.has(points)?'west':fringe.north.has(points)?'north':fringe.south.has(points)?'south':fringe.coast.has(points)?'coast':fringe.annan.has(points)?'annan':Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
- const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x,z])=>new THREE.Vector2(x,-z))),{depth:height,bevelEnabled:false})
- geometry.rotateX(-Math.PI/2)
  if(!cells.has(key))cells.set(key,{position:[],normal:[]})
- const flat=geometry.index?geometry.toNonIndexed():geometry,cell=cells.get(key)
- for(const name of ['position','normal'])for(const v of flat.attributes[name].array)cell[name].push(v)
+ raise(cells.get(key),height,clockwise(points))
 }
 for(const [key,cell] of cells){
  const geometry=new THREE.BufferGeometry()
@@ -611,6 +661,7 @@ function setArea(next){
  areaChanged()
 }
 function openArea(next){
+ step('打開'+next)
  setArea(next)
  switchLand(false)
 }

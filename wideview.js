@@ -91,27 +91,10 @@ function raiseBuildings(name){
  const wide=wides[name]
  const cells=new Map()
  for(const [height,outline,number] of wide.land().buildings){
-  let turn=0
-  outline.forEach(([x,z],i)=>{
-   const [a,b]=outline[(i+1)%outline.length]
-   turn+=x*b-a*z
-  })
-  const points=turn>0?outline:[...outline].reverse()
+  const points=clockwise(outline)
   const key=number<0?'cell'+Math.floor(points[0][0]/250)+'/'+Math.floor(points[0][1]/250):'block'+(number+areaStart[name].blocks)
   if(!cells.has(key))cells.set(key,{position:[],normal:[]})
-  const {position,normal}=cells.get(key)
-  points.forEach(([x,z],i)=>{
-   const [a,b]=points[(i+1)%points.length],long=Math.hypot(a-x,b-z)||1,nx=(b-z)/long,nz=(x-a)/long
-   position.push(x,0,z,x,height,z,a,height,b,x,0,z,a,height,b,a,0,b)
-   for(let k=0;k<6;k++)normal.push(nx,0,nz)
-  })
-  for(const face of THREE.ShapeUtils.triangulateShape(points.map(([x,z])=>new THREE.Vector2(x,-z)),[])){
-   const [p,q,r]=face.map(i=>points[i]),up=(q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1])<0
-   for(const [x,z] of up?[p,q,r]:[p,r,q]){
-    position.push(x,height,z)
-    normal.push(0,1,0)
-   }
-  }
+  raise(cells.get(key),height,points)
  }
  for(const [key,cell] of cells){
   const geometry=new THREE.BufferGeometry()
@@ -242,6 +225,7 @@ function fetchLand(key){
    if(inside(points[0][0],points[0][1],land.edge))wide.hidden.add(i)
   })
   wide.state='ready'
+  step(wide.name+'已開')
   loading()
   if(area!==key)return
   heights=null
