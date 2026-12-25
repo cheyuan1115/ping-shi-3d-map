@@ -166,7 +166,7 @@ def short_address(text):
         # Some rows repeat the district or name the neighbouring one, and villages were 村 before 2010
         text = re.sub('^(?:[臺台]南市|台南|仁德區|歸仁區)+', '', text)
         text = text.replace('\ueda0', '文')
-        text = re.sub('^[^路街巷段號]{1,3}[里村](?:[0-9一二三四五六七八九十]+鄰)?', '', text)
+        text = re.sub('^[^路街巷段號]{1,3}(?:里|(?<!新)村)(?:[0-9一二三四五六七八九十]+鄰)?', '', text)
         text = re.sub('^[^路街巷段號]*?[0-9]+鄰', '', text)
         text = re.sub('^仁愛街', '和愛街', text)
         text = re.sub(r'^([^路街巷段號0-9]{2,3})(\d{1,2})(街|路)', lambda m: m[1] + ordinal(int(m[2])) + m[3], text)
@@ -175,7 +175,7 @@ def short_address(text):
         # Some rows repeat the district or name the neighbouring one, and villages were 村 before 2010
         text = re.sub('^(?:[臺台]南市|台南|歸仁區|仁德區|歸仁鄉|歸仁區)+', '', text)
         text = text.replace('\ueda0', '文')
-        text = re.sub('^[^路街巷段號]{1,3}[里村](?:[0-9一二三四五六七八九十]+鄰)?', '', text)
+        text = re.sub('^[^路街巷段號]{1,3}(?:里|(?<!新)村)(?:[0-9一二三四五六七八九十]+鄰)?', '', text)
         text = re.sub('^[^路街巷段號]*?[0-9]+鄰', '', text)
         text = re.sub(r'^([^路街巷段號0-9]{2,3})(\d{1,2})(街|路)', lambda m: m[1] + ordinal(int(m[2])) + m[3], text)
         text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)

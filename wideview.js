@@ -8,8 +8,8 @@ const wides={
  coast:{name:'安平區',file:'coast-land.js?v=20270113b',land:()=>coastLand,from:'anping',within:'anping'},
  // A very large district: the ground is drawn in more sheets, finer where people live
  annan:{name:'安南區',file:'annan-land.js?v=20270103a',land:()=>annanLand,from:'jiufen',within:'jiufen',sheets:[14,8]},
- yongkang:{name:'永康區',file:'yongkang-land.js?v=20270107a',land:()=>yongkangLand,from:'yongkang',sheets:[7,7]},
- rende:{name:'仁德區',file:'rende-land.js?v=20270110a',land:()=>rendeLand,from:'rende',sheets:[6,8]},
+ yongkang:{name:'永康區',file:'yongkang-land.js?v=20270113a',land:()=>yongkangLand,from:'yongkang',sheets:[7,7]},
+ rende:{name:'仁德區',file:'rende-land.js?v=20270113a',land:()=>rendeLand,from:'rende',sheets:[6,8]},
  gueiren:{name:'歸仁區',file:'gueiren-land.js?v=20270111a',land:()=>gueirenLand,from:'gueiren',sheets:[5,10]},
  shanhua:{name:'善化區',file:'shanhua-land.js?v=20270112a',land:()=>shanhuaLand,from:'shanhua',sheets:[7,6]}
 }
