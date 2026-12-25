@@ -83,7 +83,7 @@ function drawZones(list=zones.slice(0,areaStart.east.zones)){
   ctx.stroke()
  }
 }
-// Translucent curtain around each block, shown in the land-use view.
+// Translucent curtains around the blocks, shown in the land-use view: one mesh per use and region, made when first shown.
 function buildZoneWalls(){
  const fade=document.createElement('canvas')
  fade.width=1
@@ -95,9 +95,13 @@ function buildZoneWalls(){
  c.fillStyle=g
  c.fillRect(0,0,1,64)
  const alphaMap=new THREE.CanvasTexture(fade)
- return zones.map(([,use,,,points])=>{
+ const made={}
+ return region=>made[region]=made[region]||Object.entries(zones.reduce((sorted,[,use,,,points],i)=>{
+  if(zoneRegion(i)===region)(sorted[use]=sorted[use]||[]).push(points)
+  return sorted
+ },{})).map(([use,shapes])=>{
   const position=[],uv=[]
-  points.forEach(([x,z],i)=>{
+  for(const points of shapes)points.forEach(([x,z],i)=>{
    const [a,b]=points[(i+1)%points.length]
    position.push(x,0,z,a,0,b,a,20,b,x,0,z,a,20,b,x,20,z)
    uv.push(0,0,1,0,1,1,0,0,1,1,0,1)
@@ -107,6 +111,7 @@ function buildZoneWalls(){
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
   const wall=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:uses[use][1],alphaMap,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}))
   wall.visible=false
+  wall.userData.use=use
   scene.add(wall)
   return wall
  })

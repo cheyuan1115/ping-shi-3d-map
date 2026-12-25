@@ -9,13 +9,14 @@ const areas={
  south:{title:'南區 · 建築模型',aim:[-4790,4980],reach:5300,far:12000,sun:5600,wide:8390,home:[-4790,0,4980],use:[-4790,4980,12130],tool:[-4790,4980,10250]},
  coast:{title:'安平區 · 建築模型',aim:[-7420,810],reach:2930,far:9000,sun:4200,wide:5100,home:[-7420,0,810],use:[-7420,810,5510],tool:[-7420,810,4650]},
  annan:{title:'安南區 · 建築模型',aim:[-7710,-5030],reach:9600,far:22000,sun:7000,wide:12600,home:[-4700,0,-5900],use:[-5400,-5700,7600],tool:[-5400,-5700,6800]},
- yongkang:{title:'永康區 · 建築模型',aim:[1490,-3780],reach:6300,far:16000,sun:6500,wide:9200,home:[1490,0,-3780],use:[1490,-3780,11900],tool:[1490,-3780,10100]}
+ yongkang:{title:'永康區 · 建築模型',aim:[1490,-3780],reach:6300,far:16000,sun:6500,wide:9200,home:[1490,0,-3780],use:[1490,-3780,11900],tool:[1490,-3780,10100]},
+ rende:{title:'仁德區 · 建築模型',aim:[-290,5510],reach:7960,far:20000,sun:8530,wide:11940,home:[-290,0,5510],use:[-290,5510,10800],tool:[-290,5510,12730]}
 }
 let area='pingshi'
 const regionOf=kind=>i=>Object.keys(areaStart).reduce((found,name)=>i>=areaStart[name][kind]?name:found,'pingshi')
 const areaOf=kind=>i=>regionOf(kind)(i).replace('barclay','east').replace('zhengzi','north').replace('anping','coast').replace('jiufen','annan')
 // Whole districts: their plain buildings, streets and ground come from a file of their own (wideview.js)
-const isWide=name=>name==='east'||name==='west'||name==='north'||name==='south'||name==='coast'||name==='annan'||name==='yongkang'
+const isWide=name=>name==='east'||name==='west'||name==='north'||name==='south'||name==='coast'||name==='annan'||name==='yongkang'||name==='rende'
 // First and next number of what an area added to one of the shared lists
 const spanOf=(name,kind,total)=>[areaStart[name][kind],Math.min(total,...Object.values(areaStart).map(s=>s[kind]).filter(n=>n>areaStart[name][kind]))]
 const projectArea=areaOf('projects')
@@ -326,9 +327,10 @@ const fringe={
  south:new Set([...southFringe[0].map(i=>anping.buildings[i][1]),...southFringe[1].map(i=>barclay.buildings[i][1])]),
  coast:new Set([...coastFringe[0].map(i=>anping.buildings[i][1]),...coastFringe[1].map(i=>zhengzi.buildings[i][1])]),
  annan:new Set(annanFringe[0].map(i=>jiufen.buildings[i][1])),
- yongkang:new Set()
+ yongkang:new Set(),
+ rende:new Set()
 }
-const fringeMeshes={east:[],west:[],north:[],south:[],coast:[],annan:[],yongkang:[]}
+const fringeMeshes={east:[],west:[],north:[],south:[],coast:[],annan:[],yongkang:[],rende:[]}
 for(const [height,points,block] of greyBuildings){
  const key=block>=0?'block'+block:fringe.east.has(points)?'east':fringe.west.has(points)?'west':fringe.north.has(points)?'north':fringe.south.has(points)?'south':fringe.coast.has(points)?'coast':fringe.annan.has(points)?'annan':Math.floor(points[0][0]/120)+'/'+Math.floor(points[0][1]/120)
  if(!cells.has(key))cells.set(key,{position:[],normal:[]})
@@ -441,13 +443,13 @@ const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
-const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區','永康區大樓與華廈','永康區透天社區'].map(name=>{
+const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區','永康區大樓與華廈','永康區透天社區','仁德區大樓與華廈','仁德區透天社區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  list.append(group)
  return group
 })
-const menuItem=(name,i)=>groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13,yongkang:15}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
+const menuItem=(name,i)=>groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13,yongkang:15,rende:17}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
 // Chrome on iPhones reads the whole menu when the page opens and closed it over thousands of entries: phones list the open area only
 function fillMenu(){
  if(!phone)return
@@ -541,7 +543,7 @@ function overview(top=false){
  if(area!=='pingshi'){
   const [x,,z]=areas[area].home
   top=top||ratio<.85
-  const [low,high,across]={huwei:[2050,2560,2600],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340],annan:[6200,8300,9400],yongkang:[7700,11900,11400]}[area]
+  const [low,high,across]={huwei:[2050,2560,2600],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340],annan:[6200,8300,9400],yongkang:[7700,11900,11400],rende:[9890,15230,13810]}[area]
   const distance=Math.max(top?high:low,top?1700/ratio:across/ratio)
   controls.target.set(x,0,z)
   camera.position.set(top?x:x-distance*.62,top?distance:distance*.62,top?z+1:z+distance*.42)
@@ -582,12 +584,12 @@ const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
 const ownFacilities=facilities.length
 const facilityAreas=facilities.map(()=>'pingshi')
-for(const [name,items] of [['huwei',huweiFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]],['annan',[...jiufenFacilities,...annanFacilities]],['yongkang',yongkangFacilities]]){
+for(const [name,items] of [['huwei',huweiFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]],['annan',[...jiufenFacilities,...annanFacilities]],['yongkang',yongkangFacilities],['rende',rendeFacilities]]){
  facilities.push(...items)
  facilityAreas.push(...items.map(()=>name))
 }
 const facilityArea=i=>facilityAreas[i]
-const facilityGroups=['平實園區','虎尾寮','東區','中西區','北區','南區','安平區','安南區','永康區'].map(name=>{
+const facilityGroups=['平實園區','虎尾寮','東區','中西區','北區','南區','安平區','安南區','永康區','仁德區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  facilityList.append(group)
@@ -718,7 +720,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   showZone(zone)
  }
 })
-const zoneWalls=buildZoneWalls()
+const zoneWalls=buildZoneWalls(),zoneRegions=[...new Set(zones.map((zone,i)=>zoneRegion(i)))],wallsMade=new Set()
 const useButton=document.querySelector('#use')
 const legend=document.querySelector('#legend')
 let useMode=false
@@ -746,6 +748,7 @@ const houseRules=code=>/^(虎住|住[四六八]|商特-1\(61|商四\(130|商四-
 const planLinks={
  pingshi:[['分區圖',planPage(60)],['管制規定',planPage(72)]],
  huwei:[['分區圖',planPage(10)],['管制規定',planPage(72)]],
+ rende:[['仁德都市計畫圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8773442'],['仁德（文賢地區）計畫圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7909847'],['都會公園特定區計畫圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7929637'],['交流道附近特定區計畫圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17102&s=7662938']],
  yongkang:[['永康六甲頂細部計畫（第四階段）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8774141'],['永康交流道特定區計畫（第 14、26 案）','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7763565'],['邊界調整公展圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17102&s=7712190']],
  annan:[['公展計畫圖','https://www.tainan.gov.tw/news_content.aspx?n=13373&s=7701038'],['建蔽與容積',jiufenPlan+140],['策略性發展街廓',jiufenPlan+87],['2022 年第一階段公告','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=7926532'],['2026 年第五階段公告','https://udweb.tainan.gov.tw/News_Content.aspx?n=17104&s=8841860']],
  east:[['公告與計畫書圖','https://udweb.tainan.gov.tw/News_Content.aspx?n=17102&s=8819569'],['管制規定',planPage(72)]],
@@ -767,27 +770,39 @@ function showZone(i){
  details.innerHTML='<button aria-label="關閉">×</button><b><i class="swatch" style="background:'+uses[use][1]+'"></i>'+uses[use][0]+' · '+code+'</b><p>'+uses[use][2]+'</p>'+houseRules(code)+
  '<table><tr><th>建蔽率／容積率</th><td>'+zoneLimits(limits)+'</td></tr><tr><th>面積</th><td>'+(size||'約 '+(Math.round(zoneArea(points)/100)*100).toLocaleString()+' ㎡（圖面量測）')+'</td></tr><tr><th>街廓內</th><td>'+(names.join('、')||'模型尚無建案或設施')+'</td></tr></table>'+
  lots.filter(([,x,z])=>inside(x,z,points)).map(([name,,,role,copy,link])=>'<p><b class="lotname">'+name+'</b><br>'+role+'。'+copy+' <a target="_blank" rel="noopener" href="'+link+'">來源</a></p>').join('')+
- '<small>分區為都市計畫用途，不代表現況。'+({south:'地塊形狀依南區細部計畫第二次通盤檢討（第一階段）計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',yongkang:'地塊形狀依高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，由程式讀出，六甲頂部分住宅區的種別為推定；規定依計畫書。較近期的個案與階段變更未納入',annan:'地塊形狀與分區編號依 2020 年 8 月安南區細部計畫公展計畫圖，由程式讀出；規定依 2022 年 10 月核定計畫書，並與 2026 年 10 月公告的分區面積比對。之後的小範圍變更未納入',north:'地塊形狀依 2019 年 12 月北區細部計畫再公展計畫圖，規定依 2020 年 7 月與 2024 年 6 月發布的計畫書，之後的個案變更未納入',coast:'地塊形狀依 2020 年安平區與安平港歷史風貌園區細部計畫公展計畫圖，規定依 2021 年 12 月核定與 2026 年 12 月公告的計畫書；漁光島與安平二期國宅已改依最新變更，其他個案變更未納入',east:'地塊形狀依 2026 年 6 月東區細部計畫第三次通盤檢討公展圖，規定依同案公展計畫書，尚未核定',west:'地塊形狀依 2018 年 6 月發布的中西區細部計畫第二次通盤檢討計畫圖，並依 2020 年 6 月公告版本更新，規定依計畫書，之後的個案變更未納入'}[zoneRegion(i)]||'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
+ '<small>分區為都市計畫用途，不代表現況。'+({south:'地塊形狀依南區細部計畫第二次通盤檢討（第一階段）計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',rende:'地塊形狀依仁德、仁德（文賢地區）、臺南都會公園特定區與高速公路臺南交流道附近特定區的計畫圖，由程式讀出；規定依計畫書。計畫區外為非都市土地分區。2026 年的個案變更未納入，交流道特定區的圖是 2013 年版，可能與現行計畫有出入',yongkang:'地塊形狀依高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，由程式讀出，六甲頂部分住宅區的種別為推定；規定依計畫書。較近期的個案與階段變更未納入',annan:'地塊形狀與分區編號依 2020 年 8 月安南區細部計畫公展計畫圖，由程式讀出；規定依 2022 年 10 月核定計畫書，並與 2026 年 10 月公告的分區面積比對。之後的小範圍變更未納入',north:'地塊形狀依 2019 年 12 月北區細部計畫再公展計畫圖，規定依 2020 年 7 月與 2024 年 6 月發布的計畫書，之後的個案變更未納入',coast:'地塊形狀依 2020 年安平區與安平港歷史風貌園區細部計畫公展計畫圖，規定依 2021 年 12 月核定與 2026 年 12 月公告的計畫書；漁光島與安平二期國宅已改依最新變更，其他個案變更未納入',east:'地塊形狀依 2026 年 6 月東區細部計畫第三次通盤檢討公展圖，規定依同案公展計畫書，尚未核定',west:'地塊形狀依 2018 年 6 月發布的中西區細部計畫第二次通盤檢討計畫圖，並依 2020 年 6 月公告版本更新，規定依計畫書，之後的個案變更未納入'}[zoneRegion(i)]||'依 2026 年東區細部計畫公展計畫書')+'，實際以核定圖及使用分區證明為準。邊界為示意。</small><p>'+planLinks[zoneRegion(i)].map(([text,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>').join('　')+'</p>'
  details.hidden=false
  details.scrollTop=0
  details.querySelector('button').onclick=()=>{details.hidden=true}
  render()
 }
-const useLabels=zones.map(([code,use,,,points],i)=>{
- const label=document.createElement('button')
- label.className='label zone'
- label.style.setProperty('--use',uses[use][1])
- label.textContent=code+'｜'+uses[use][0]
- label.onclick=()=>showZone(i)
- label.hidden=true
- const [x,z]=zoneCenter(points)
- return {label,use,area:zoneRegion(i),center:new THREE.Vector3(x,4,z)}
+// There are thousands of blocks: a label is made when there is room for it, and names that read the same are measured once
+const useLabels=[],textWidth=new Map()
+const zoneSpots=zones.map(([code,use,,,points],i)=>{
+ const [x,z]=zoneCenter(points),text=code+'｜'+uses[use][0]
+ let label
+ return {use,text,area:zoneRegion(i),center:new THREE.Vector3(x,4,z),get label(){
+  if(!label){
+   label=document.createElement('button')
+   label.className='label zone'
+   label.style.setProperty('--use',uses[use][1])
+   label.textContent=text
+   label.onclick=()=>showZone(i)
+   label.hidden=true
+   useLabels.push(this)
+  }
+  return label
+ }}
 })
 function setUse(active,filter=''){
  useMode=active
  useFilter=filter
  useButton.setAttribute('aria-pressed',String(active))
- zoneWalls.forEach((wall,i)=>{wall.visible=active&&shows(zoneRegion(i))&&(!filter||zones[i][1]===filter)})
+ for(const region of zoneRegions){
+  const on=active&&shows(region)
+  if(on)wallsMade.add(region)
+  if(wallsMade.has(region))for(const wall of zoneWalls(region))wall.visible=on&&(!filter||wall.userData.use===filter)
+ }
  for(const row of legend.querySelectorAll('button'))row.setAttribute('aria-pressed',String(active&&row.dataset.use===filter))
 }
 function showUses(active,filter=''){
@@ -817,7 +832,7 @@ for(const [use,[name,color]] of Object.entries(uses)){
 legend.insertAdjacentHTML('beforeend','<small></small>')
 legend.open=innerWidth>720
 function showLegend(){
- legend.querySelector('small').textContent={south:'南區細部計畫第二次通盤檢討計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',yongkang:'高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，近期的個案與階段變更未納入',annan:'2020 年安南區公展計畫圖，規定依 2022 年核定計畫，之後的小範圍變更未納入',north:'2019 年北區細部計畫再公展計畫圖，規定依 2020 與 2024 年發布的計畫書，之後的個案變更未納入',coast:'2020 年安平區與安平港歷史風貌園區公展計畫圖，規定依 2021 與 2026 年公告的計畫書',east:'2026 年 6 月東區細部計畫公展圖與計畫書，尚未核定',west:'2018 年中西區細部計畫圖，依 2020 年公告版本更新，之後的個案變更未納入'}[area]||'2026 年公展計畫書，非核定圖'
+ legend.querySelector('small').textContent={south:'南區細部計畫第二次通盤檢討計畫圖，規定依 2022 年 11 月發布的計畫書，之後的個案變更未納入',rende:'仁德、文賢、都會公園與臺南交流道附近特定區的都市計畫圖，計畫區外為非都市土地分區；2026 年的個案變更未納入',yongkang:'高速公路永康交流道附近特定區與永康六甲頂的都市計畫圖，近期的個案與階段變更未納入',annan:'2020 年安南區公展計畫圖，規定依 2022 年核定計畫，之後的小範圍變更未納入',north:'2019 年北區細部計畫再公展計畫圖，規定依 2020 與 2024 年發布的計畫書，之後的個案變更未納入',coast:'2020 年安平區與安平港歷史風貌園區公展計畫圖，規定依 2021 與 2026 年公告的計畫書',east:'2026 年 6 月東區細部計畫公展圖與計畫書，尚未核定',west:'2018 年中西區細部計畫圖，依 2020 年公告版本更新，之後的個案變更未納入'}[area]||'2026 年公展計畫書，非核定圖'
  for(const row of legend.querySelectorAll('button'))row.hidden=!zones.some((zone,i)=>zone[1]===row.dataset.use&&shows(zoneRegion(i)))
 }
 showLegend()
@@ -827,7 +842,7 @@ const districtPins=[]
 function render(){
  // A whole district is seen from far away, so the depth range follows the distance
  const distance=camera.position.distanceTo(controls.target),network=metroOpen()
- const near=network?Math.max(10,distance/60):isWide(area)?Math.max(10,Math.min(70,distance/60)):10,far=network?distance*2+20000:isWide(area)?15000:5500
+ const near=network?Math.max(10,distance/60):isWide(area)?Math.max(10,Math.min(150,distance/60)):10,far=network?distance*2+20000:isWide(area)?Math.max(15000,distance*1.7+4000):5500
  if(camera.near!==near||camera.far!==far){
   camera.near=near
   camera.far=far
@@ -854,24 +869,30 @@ function render(){
  })
  // The network shows its lines first, then the main stations and, from nearer, all of them
  const transit=network?[...metroPins.filter(p=>p.tag&&!p.area),...metroPins.filter(p=>p.main),...metroPins.filter(p=>p.place&&distance>5000),...metroPins.filter(p=>p.stop&&!p.main&&distance<16000)]:selected<0&&!sunMode?metroPins.filter(p=>p.area&&shows(p.area)&&(p.tag?p.area===area&&distance>500:distance<5500||p.main)):[]
- const visible=network?transit:useMode?useLabels.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
+ const visible=network?transit:useMode?zoneSpots.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
  if(!network&&!landMode&&!pickExtra)visible.push(...districtTags())
  visible.forEach(item=>{
-  const {center,label,group}=item
+  const {center,group}=item
   const p=center.clone().project(camera)
   const x=(p.x+1)*innerWidth/2
   let y=(1-p.y)*innerHeight/2-8
   const off=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]
   if(off)return
   // Only names that are shown enter the page: laying out thousands of them took iPhones many seconds and closed the page
-  if(!label.isConnected)container.append(label)
-  if(!item.width)label.hidden=false
   const anchor=y
-  const half=(item.width||(item.width=label.offsetWidth))/2
-  while(used.some(([u,v,w])=>Math.abs(u-x)<w+half+3&&Math.abs(y-v)<26))y-=27
-  if(y<27 || (y<anchor-80 && !landMode && !facilityMode)){
-   return
+  let width=item.text?textWidth.get(item.text):item.width
+  if(!width){
+   if(!item.label.isConnected)container.append(item.label)
+   item.label.hidden=false
+   width=item.label.offsetWidth
+   if(item.text)textWidth.set(item.text,width)
+   else item.width=width
   }
+  const half=width/2,full=()=>y<27||y<anchor-80&&!landMode&&!facilityMode
+  while(!full()&&used.some(([u,v,w])=>Math.abs(u-x)<w+half+3&&Math.abs(y-v)<26))y-=27
+  if(full())return
+  const label=item.label
+  if(!label.isConnected)container.append(label)
   label.style.setProperty('--stem',(anchor-y)+'px')
   used.push([x,y,half])
   shown.add(label)
@@ -882,7 +903,8 @@ function render(){
  for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels,districtPins])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
 }
 function resize(){
- for(const item of [...labels,...stations,...metroPins,...landLabels,...amenityLabels,...useLabels,...districtPins])item.width=0
+ textWidth.clear()
+ for(const item of [...labels,...stations,...metroPins,...landLabels,...amenityLabels,...districtPins])item.width=0
  renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()
@@ -902,7 +924,7 @@ resize()
 
 function openView(){
  const view=location.hash.slice(1)
- if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='annan'||view==='yongkang'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view==='jiufen'?'annan':view)
+ if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='annan'||view==='yongkang'||view==='rende'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view==='jiufen'?'annan':view)
  if(view==='use')showUses(true)
  else if(view==='facilities')showFacilities(true)
  else if(view==='corridor'){

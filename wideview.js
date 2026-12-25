@@ -1,5 +1,5 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
-// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js, yongkang-land.js) are only fetched when the area is opened.
+// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js, annan-land.js, yongkang-land.js, rende-land.js) are only fetched when the area is opened.
 const wides={
  east:{name:'東區',file:'east-land.js?v=20270103d',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
@@ -8,10 +8,11 @@ const wides={
  coast:{name:'安平區',file:'coast-land.js?v=20270102b',land:()=>coastLand,from:'anping',within:'anping'},
  // A very large district: the ground is drawn in more sheets, finer where people live
  annan:{name:'安南區',file:'annan-land.js?v=20270103a',land:()=>annanLand,from:'jiufen',within:'jiufen',sheets:[14,8]},
- yongkang:{name:'永康區',file:'yongkang-land.js?v=20270107a',land:()=>yongkangLand,from:'yongkang',sheets:[7,7]}
+ yongkang:{name:'永康區',file:'yongkang-land.js?v=20270107a',land:()=>yongkangLand,from:'yongkang',sheets:[7,7]},
+ rende:{name:'仁德區',file:'rende-land.js?v=20270110a',land:()=>rendeLand,from:'rende',sheets:[6,8]}
 }
 for(const [key,wide] of Object.entries(wides)){
- const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='annan'?[20000,12000]:key==='yongkang'?[11000,11000]:key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
+ const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='annan'?[20000,12000]:key==='rende'?[13000,15000]:key==='yongkang'?[11000,11000]:key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
  plain.rotation.x=-Math.PI/2
  plain.position.set(x,-1,z)
  // towers: joined meshes, stale: they no longer fit what is shown, hidden: numbers of the Ping-shi buildings it replaces
