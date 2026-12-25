@@ -43,7 +43,7 @@ JIUFEN |= {k.upper(): v for k, v in ANNAN.items()}
 ANNAN_STREETS = re.compile('.')
 # Yongkang District: names must match in full
 # Block numbers of the districts outside the old city, first and last
-OUTER_BLOCKS = {'永康區': (6172, 8573), '仁德區': (8574, 9216), '歸仁區': (9217, 9626), '善化區': (9627, 10413), '新化區': (10414, 10722), '新市區': (10722, 11016), '安定區': (11017, 11320), '麻豆區': (11321, 11659)}
+OUTER_BLOCKS = {'永康區': (6172, 8573), '仁德區': (8574, 9216), '歸仁區': (9217, 9626), '善化區': (9627, 10413), '新化區': (10414, 10722), '新市區': (10722, 11016), '安定區': (11017, 11320), '麻豆區': (11321, 11659), '佳里區': (11660, 12064)}
 YONGKANG = {n: n for n in (
          '三發橋', '上宇LINK', '上富格', '上賦園', '上賦大苑', '伯捷HOKI', '佳晟家和', '佳晟家康', '佳順永康', '創兆恬覓', '勝利', '勝美AI', '呈豐日日18', '呈豐日日27', '呈豐日日28', '呈豐日日32',
          '和宜世界園', '和發幸福成', '國泰仰睦', '大聚', '安居樂業．永康富強', '家家富富2', '家建築', '富凰琢青', '富品邸3', '寓見南科', '恆鵬朗朗', '日晟恬恬', '昌益綠園', '昌益綠邸', '昕暉景寬', '昕願景',
@@ -125,6 +125,16 @@ MADOU |= {
          '美夢成真NO.2': '美夢成真H棟', '諧作悅': '諧作悅大樓', '逸墅家八期': '逸墅家8', '麻豆.讚': '麻豆讚'}
 MADOU = {k.upper(): v for k, v in MADOU.items()}
 MADOU_STREETS = re.compile('.')
+# Jiali District: names must match in full
+JIALI = {n: n for n in (
+         '公園帝寶', '吾映良品19', '吾映良品20', '大京藏五期', '家多美8期', '家薪3', '家薪7', '家薪8', '家薪9', '家裡興2期', '常鼎家圓2', '幸福成家II', '快捷市', '慕光里', '慕光里2', '承安永平9',
+         '捷築鮮登6', '新新深晴', '日光小鎮3', '璞真3', '百阜囍樂10', '百阜囍樂11', '聿川沐夏', '花巷草弄No.36', '菲墨里2', '誠銳勝利', '誠銳天玥', '誠銳天籟', '誠銳天藝', '誠銳華美', '逸墅家七期', '首賦九期',
+         '鴻誠禾睦')}
+JIALI |= {
+         '佳佳園2': '佳佳園二期', '佳佳園3': '佳佳園三期', '佳禮秀墅': '陞發國際佳禮秀墅', '力璞寓2': '力璞寓二期', '大京藏3期': '大京藏三期', '安心佳': '安新家1', '安新家': '安新家1', '拾光 I': '拾光一期',
+         '拾光Ι': '拾光一期', '昶瓏織己': '織己', '森境2': '森境二期', '森境3': '森境三期', '皇睿': '皇睿1期', '真合邑6': '真合邑六期', '禾年寺山文野': '寺山文野', '臻成佳': '佳定臻成佳', '菲墨里': '菲墨里I'}
+JIALI = {k.upper(): v for k, v in JIALI.items()}
+JIALI_STREETS = re.compile('.')
 # North District: names must match in full
 NORTH = {n.upper(): n for n in ('遠雄北府苑', '藏美表參道', '遠雄新源邸', '西門大院', '國泰原美', 'ONE G+', '好意園26期', '富玉聚', '允將花園城市', '允將海安', '欣府城-進士樓',
                                 '欣府城-一品樓', '晴川', '佳鋐郡', '華苑舞', '席揚琉白', '富煜拾美', '日東昇成美', '城之樹', '成大之森', '成大市', '建築家Premium7')}
@@ -157,7 +167,7 @@ for _name, _c in COMMUNITIES.items():
         for _n in _numbers.split():
             DOORS[_street + _n].append(_name)
 PATTERNS = {n: re.compile(c['address']) for n, c in COMMUNITIES.items() if 'address' in c}
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js, south.js, coast.js, annan.js, yongkang.js, rende.js, gueiren.js, shanhua.js, xinhua.js, xinshi.js, anding.js, madou.js)
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js, south.js, coast.js, annan.js, yongkang.js, rende.js, gueiren.js, shanhua.js, xinhua.js, xinshi.js, anding.js, madou.js, jiali.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
@@ -274,7 +284,21 @@ def short_address(text):
         text = re.sub(r'^建南一街11鄰34巷', '建南一街34巷', text)
         text = re.sub(r'^([^路街巷段號0-9]{2,3})(\d{1,2})(街|路)', lambda m: m[1] + ordinal(int(m[2])) + m[3], text)
         text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)
-    text = text.replace('臺南市', '').replace('東區', '').replace('安南區', '').replace('永康區', '').replace('仁德區', '').replace('歸仁區', '').replace('善化區', '').replace('新化區', '').replace('新市區', '').replace('安定區', '').replace('麻豆區', '')
+    if re.match('[臺台]南市佳里區', text):
+        # Some rows repeat the district or name the neighbouring one, and villages were 村 before 2010
+        text = re.sub('^(?:[臺台]南市|台南|佳里區|善化鎮|善化區|新化鎮|新化區|新市區|新巿區)+', '', text)
+        text = text.translate({0xe9a2:'鎮',0xebd7:'祥',0xee04:'育',0xedc6:'延',0xe9c6:'芉'})
+        text = re.sub('^[^路街巷段號]{1,3}(?:里|(?<!新)村)(?:[0-9一二三四五六七八九十]+鄰)?', '', text)
+        text = re.sub('^[^路街巷段號]*?[0-9]+鄰', '', text)
+        text = re.sub(r'^興(?=\d)', '佳里興', text)
+        text = re.sub(r'^(下|頂)[?？部廓\ue000](?=\d)', lambda m:m[1]+'廍', text)
+        text = re.sub(r'^(?:下|頂)[ 　]+(?=\d)', lambda m:m[0][0]+'廍', text)
+        text = re.sub(r'^萊[芊芉?？](?=寮)', '萊芉', text)
+        text = re.sub(r'^建南(?=祥和)', '', text)
+        text = text.replace('佳北咯','佳北路').replace('文化賂','文化路').replace('顏平路','延平路')
+        text = re.sub(r'^([^路街巷段號0-9]{2,3})(\d{1,2})(街|路)', lambda m: m[1] + ordinal(int(m[2])) + m[3], text)
+        text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)
+    text = text.replace('臺南市', '').replace('東區', '').replace('安南區', '').replace('永康區', '').replace('仁德區', '').replace('歸仁區', '').replace('善化區', '').replace('新化區', '').replace('新市區', '').replace('安定區', '').replace('麻豆區', '').replace('佳里區', '')
     found = re.search(r'^(.*?)(\d+)(?:之(\d+)號|號之(\d+)|號)', text)
     return found[1] + found[2] + ''.join('-' + x for x in found.groups()[2:] if x) if found else text
 
@@ -314,7 +338,7 @@ def unit_of(row):
     text = row['土地位置建物門牌'].translate(NARROW).replace(' ', '')
     rest = re.sub(r'^.*?號', '', text)
     if not rest:
-        return re.sub(r'^臺南市(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化|新化|新市|安定|麻豆)區', '', text)
+        return re.sub(r'^臺南市(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化|新化|新市|安定|麻豆|佳里)區', '', text)
     return numerals(rest)
 
 
@@ -341,6 +365,10 @@ def rooms_of(row):
 
 # Projects that sell flats and whole houses under one name, told apart by type or number of floors
 VARIANTS = {
+    '大京藏三期': (('透天', '大京藏三期透天區'),),
+    '聿川沐夏': (('透天', '聿川沐夏透天區'),),
+    '誠銳天籟': (('透天', '誠銳天籟透天區'),),
+    '慕光里': (('透天', '慕光里透天區'),),
     '諧作悅大樓': (('透天', '諧作悅透天區'),),
     '交響悅大樓': (('透天', '交響悅透天區'),),
     '逸墅家8': (('透天', '逸墅家8透天區'),),
@@ -383,6 +411,8 @@ def presale_of(row):
         return variant(row, ANDING.get(name))
     if '南市麻豆區' in row['土地位置建物門牌']:
         return variant(row, MADOU.get(name))
+    if '南市佳里區' in row['土地位置建物門牌']:
+        return variant(row, JIALI.get(name))
     if '南市北區' in row['土地位置建物門牌']:
         return NORTH.get(name)
     if '南市安平區' in row['土地位置建物門牌']:
@@ -413,7 +443,7 @@ def relevant(text, kind, source):
         raise SystemExit('Unexpected columns in ' + source)
     for row in reader:
         district = row['鄉鎮市區']
-        streets = {'安南區': ANNAN_STREETS, '永康區': YONGKANG_STREETS, '仁德區': RENDE_STREETS, '歸仁區': GUEIREN_STREETS, '善化區': SHANHUA_STREETS, '新化區': XINHUA_STREETS, '新市區': XINSHI_STREETS, '安定區': ANDING_STREETS, '麻豆區': MADOU_STREETS, '北區': NORTH_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS, '南區': SOUTH_STREETS}.get(district)
+        streets = {'安南區': ANNAN_STREETS, '永康區': YONGKANG_STREETS, '仁德區': RENDE_STREETS, '歸仁區': GUEIREN_STREETS, '善化區': SHANHUA_STREETS, '新化區': XINHUA_STREETS, '新市區': XINSHI_STREETS, '安定區': ANDING_STREETS, '麻豆區': MADOU_STREETS, '佳里區': JIALI_STREETS, '北區': NORTH_STREETS, '安平區': ANPING_STREETS, '中西區': WEST_STREETS, '南區': SOUTH_STREETS}.get(district)
         if streets:
             # Files before the third quarter of 2021 leave the district out of the address
             if district not in row['土地位置建物門牌']:
@@ -644,7 +674,7 @@ def build_blocks(rows):
         reason = ('特殊關係' if re.search('親友|員工|特殊關係|共有人', row['備註']) else '資料不全' if area <= 0
                   else '非整戶' if kind == '透天' and (total < 500 or area < 15) else '')
         built = row['建築完成年月'].zfill(7)[:3]
-        table[block].append([re.sub('^臺南市?(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化|新化|新市|安定|麻豆)區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
+        table[block].append([re.sub('^臺南市?(東|安南|北|安平|中西|南|永康|仁德|歸仁|善化|新化|新市|安定|麻豆|佳里)區|^臺南市', '', row['土地位置建物門牌'].translate(NARROW).replace(' ', '')), kind,
                              int(date[:3]) * 100 + 191100 + int(date[3:5]), round(number(row, '單價元平方公尺') * 3.305785 / 1e4, 1),
                              round(area, 1), round(number(row, '土地移轉總面積平方公尺') / 3.305785, 1), total,
                              int(built) + 1911 if built.isdigit() and int(built) else 0, reason])
