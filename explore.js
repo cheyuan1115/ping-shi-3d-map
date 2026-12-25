@@ -38,9 +38,9 @@ const tenure={
  '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
  '嘉鑲｜平實段 32':['地上權',leased]
 }
-Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule,barclaySchedule,eastSchedule,westSchedule,northSchedule,southSchedule)
-for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule,...barclaySchedule,...eastSchedule,...westSchedule,...northSchedule,...southSchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
-Object.assign(tenure,eastTenure,westTenure,northTenure,southTenure)
+Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule,barclaySchedule,eastSchedule,westSchedule,northSchedule,southSchedule,coastSchedule)
+for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule,...barclaySchedule,...eastSchedule,...westSchedule,...northSchedule,...southSchedule,...coastSchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
+Object.assign(tenure,eastTenure,westTenure,northTenure,southTenure,coastTenure)
 tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
@@ -66,7 +66,7 @@ const homes={
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
-Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes,barclayHomes,eastHomes,westHomes,northHomes,southHomes)
+Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes,barclayHomes,eastHomes,westHomes,northHomes,southHomes,coastHomes)
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
@@ -131,7 +131,7 @@ focusProject=i=>{
 // Blocks outside Ping-shi, commercial zones included from Zhengziliao on: completed sales grouped by block
 const blockOf=i=>{
  const start=areaStart[regionOf('zones')(Math.max(i,0))]
- return i>=areaStart.huwei.zones&&(zones[i][1]==='res'||zones[i][1]==='com'&&['anping','east','west','north','south'].includes(zoneRegion(i)))?i-start.zones+start.blocks:-1
+ return i>=areaStart.huwei.zones&&(zones[i][1]==='res'||zones[i][1]==='com'&&['east','west','north','south','coast'].includes(zoneRegion(i)))?i-start.zones+start.blocks:-1
 }
 function blockStats(b,kind='透天'){
  const rows=(blockSales[b]||[]).filter(r=>!r[8]&&(kind==='透天')===(r[1]==='透天'))

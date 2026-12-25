@@ -32,9 +32,11 @@ NORTH = {n.upper(): n for n in ('遠雄北府苑', '藏美表參道', '遠雄新
                                 '欣府城-一品樓', '晴川', '佳鋐郡', '華苑舞', '席揚琉白', '富煜拾美', '日東昇成美', '城之樹', '成大之森', '成大市', '建築家Premium7')}
 NORTH |= {'永龍V&A3 成大寶仁': '成大寶仁', '林森苑': '百慶林森苑', '欣府城-君子樓': '欣府城君子樓', '欣府城君子樓': '欣府城君子樓'}
 NORTH_STREETS = re.compile('.')
-# Anping District, around the city hall. One site was sold as 第五大道, then as 市政大道
-ANPING = {n.upper(): n for n in ('愛琴海', '聯上海棠', '水星光', '元翰門', 'UNi PARK', '佳鋐謙邑')}
-ANPING |= {'市政大道': '市政大道（第五大道）', '第五大道': '市政大道（第五大道）'}
+# Anping District: names must match in full. One site was sold as 第五大道, then as 市政大道
+ANPING = {n.upper(): n for n in ('愛琴海', '聯上海棠', '水星光', '元翰門', 'UNi PARK', '佳鋐謙邑', '市政阿曼', '春福御邸', '昕都心', '育平居', '誠美拾光', '敦煌DAC', '百岳雪樹', '居佳', '建築家2046',
+                                 '連建沐白', '安平鵀', '祥閤9', '安居樂業', '大隆風範10', '大隆風範 13', '尚暘天閤', '府都MARU 1', '華平深見')}
+ANPING |= {'市政大道': '市政大道（第五大道）', '第五大道': '市政大道（第五大道）', '潤隆鉑?': '潤隆鉑悅', '潤隆鉑悅': '潤隆鉑悅', '國泰文府硯': '文府硯', '梅菲爾': '梅菲爾大樓',
+           '佳展大方': '佳展大方大樓', '承學WE': '承學We', '里安6': '里安', '卓悅NO.6': '卓悅NO.6 E區', '儷城欣欣2': '儷城欣欣3'}
 # West Central District: names must match in full
 WEST = {n.upper(): n for n in ('世界湖美麗', '遠雄頂美', '湖美頂美', '湖美藝朗', '新上佳年華', '湁韻', '青天UI', '青森苑', '湖美帝璟', '艾美御之苑', '三發 DIAMOND ONE',
                                '百慶擎川', '琉星', '遠雄蘊合')}
@@ -46,7 +48,7 @@ SOUTH = {n.upper(): n for n in ('南灣之星', '世界好美麗', 'MIHO', '太�
 SOUTH |= {'大同尚院': '太穩森活', '城意': '佳鋐城意大樓', '城心': '佳鋐城心大樓', 'CASA': 'CASA大樓', '森自然': '森自然大樓', '森安邦': '森安邦大樓', '敦煌．時坴': '敦煌時坴',
           '品泓。和砌': '品泓和砌', '品泓。和砌二期': '品泓和砌二期'}
 SOUTH_STREETS = re.compile('.')
-ANPING_STREETS = re.compile('永華(路(二|2)段|[789七八九]街)|健康(路(三|3)段|[二三]街|新路)|國平[東西南北]?路|郡平路|府平路|育平|建平[七八]街|華平路|平通路|國勝路')
+ANPING_STREETS = re.compile('.')
 # Finished communities in Huweiliao, Jiufenzi, Anping, the North, East, South and West Central Districts, told apart by house number and completion date
 with open(os.path.join(ROOT, 'data', 'communities.json'), encoding='utf-8') as f:
     COMMUNITIES = json.load(f)
@@ -57,7 +59,7 @@ for _name, _c in COMMUNITIES.items():
         for _n in _numbers.split():
             DOORS[_street + _n].append(_name)
 PATTERNS = {n: re.compile(c['address']) for n, c in COMMUNITIES.items() if 'address' in c}
-# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js, south.js)
+# House number -> residential block, by position in blockNames (huwei.js, jiufen.js, zhengzi.js, anping.js, barclay.js, east.js, west.js, north.js, south.js, coast.js)
 with open(os.path.join(ROOT, 'data', 'blocks.json'), encoding='utf-8') as f:
     BLOCKS = {street + n: int(i) for street, groups in json.load(f).items() for i, numbers in groups.items() for n in numbers.split()}
 NARROW = str.maketrans('０１２３４５６７８９－', '0123456789-')
@@ -68,6 +70,12 @@ PLACE = re.compile('平實|後甲三街')
 DIGITS = '零一二三四五六七八九'
 
 
+def ordinal(n):
+    """17 as in the street name 十七街"""
+    tens, ones = divmod(n, 10)
+    return (DIGITS[tens] if tens > 1 else '') + ('十' if tens else '') + (DIGITS[ones] if ones or not tens else '')
+
+
 def short_address(text):
     text = text.translate(NARROW).replace(' ', '')
     if re.match('[臺台]南市(北|安平|中西|南)區', text):
@@ -75,6 +83,8 @@ def short_address(text):
         text = re.sub('^[^路街巷段號]{1,3}里(?:[0-9一二三四五六七八九十]+鄰)?', '', re.sub('^[臺台]南市(?:(?:北區)+|(?:安平區)+|(?:中西區)+|(?:南區)+(?:東區)?)', '', text))
         # The official spelling of a street that the files write in several ways
         text = re.sub('[鹽?\ue69c]埕路', '塩埕路', text)
+        text = re.sub('[?\ue1c5效]忠街', '効忠街', text).replace('光洲', '光州')
+        text = re.sub(r'(建平|育平|永華|健康|光州|州平|世平)(\d\d?)街', lambda m: m[1] + ordinal(int(m[2])) + '街', text)
         # A private-use character stands for 建 in some rows
         text = text.replace('\ued4c平', '建平')
         text = re.sub(r'(路|街)(\d)段', lambda m: m[1] + DIGITS[int(m[2])] + '段', text)

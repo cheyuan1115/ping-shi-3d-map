@@ -1,10 +1,11 @@
 // Drawing of whole districts. Their towers are joined into a few meshes, and their plain buildings,
-// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js) are only fetched when the area is opened.
+// streets and ground (east-land.js, west-land.js, north-land.js, south-land.js, coast-land.js) are only fetched when the area is opened.
 const wides={
  east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
  north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'},
- south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'}
+ south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'},
+ coast:{name:'安平區',file:'coast-land.js?v=20270102a',land:()=>coastLand,from:'anping',within:'anping'}
 }
 for(const [key,wide] of Object.entries(wides)){
  const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
@@ -139,6 +140,8 @@ function layGround(key){
   ctx.clip()
   ctx.fillStyle='#203b54'
   ctx.fillRect(x,z,w,h)
+  // The city hall area lies inside the Anping District but has zones of its own
+  if(wide.within)drawZones(zones.slice(...spanOf(wide.within,'zones',zones.length)))
   drawZones(zones.slice(...spanOf(key,'zones',zones.length)))
   for(const points of land.water){
    path(points)
