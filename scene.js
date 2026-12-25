@@ -818,6 +818,9 @@ function showLegend(){
  for(const row of legend.querySelectorAll('button'))row.hidden=!zones.some((zone,i)=>zone[1]===row.dataset.use&&shows(zoneRegion(i)))
 }
 showLegend()
+// Names of the dim districts around the open one (around.js)
+let districtTags=()=>[]
+const districtPins=[]
 function render(){
  // A whole district is seen from far away, so the depth range follows the distance
  const distance=camera.position.distanceTo(controls.target),network=metroOpen()
@@ -849,6 +852,7 @@ function render(){
  // The network shows its lines first, then the main stations and, from nearer, all of them
  const transit=network?[...metroPins.filter(p=>p.tag&&!p.area),...metroPins.filter(p=>p.main),...metroPins.filter(p=>p.place&&distance>5000),...metroPins.filter(p=>p.stop&&!p.main&&distance<16000)]:selected<0&&!sunMode?metroPins.filter(p=>p.area&&shows(p.area)&&(p.tag?p.area===area&&distance>500:distance<5500||p.main)):[]
  const visible=network?transit:useMode?useLabels.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
+ if(!network&&!landMode&&!pickExtra)visible.push(...districtTags())
  visible.forEach(item=>{
   const {center,label,group}=item
   const p=center.clone().project(camera)
@@ -872,10 +876,10 @@ function render(){
   label.style.left=x+'px'
   label.style.top=y+'px'
  })
- for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
+ for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels,districtPins])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
 }
 function resize(){
- for(const item of [...labels,...stations,...metroPins,...landLabels,...amenityLabels,...useLabels])item.width=0
+ for(const item of [...labels,...stations,...metroPins,...landLabels,...amenityLabels,...useLabels,...districtPins])item.width=0
  renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()

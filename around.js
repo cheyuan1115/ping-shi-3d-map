@@ -60,6 +60,35 @@ function dimPlain(key,data){
   return mesh
  })
 }
+// A name for each dim district, in the middle of the part of it that is in view; a click opens it
+const dimNames={east:['東區','core','east'],west:['中西區','west'],north:['北區','north'],south:['南區','south'],coast:['安平區','coast'],annan:['安南區','annan']}
+for(const [key,[name,...parts]] of Object.entries(dimNames)){
+ const label=document.createElement('button')
+ label.className='label region'
+ label.textContent=name
+ label.title='打開'+name
+ label.hidden=true
+ label.onclick=()=>openArea(key)
+ districtPins.push({key,parts,label,center:new THREE.Vector3()})
+}
+const dimSpots={}
+districtTags=()=>{
+ const spot=new THREE.Vector3()
+ return districtPins.filter(pin=>{
+  let x=0,z=0,n=0
+  for(const part of pin.parts)if(dim.groups[part]?.visible)for(const [a,b] of dimSpots[part]){
+   spot.set(a,0,b).project(camera)
+   if(spot.z<1&&Math.abs(spot.x)<.92&&spot.y>-.8&&spot.y<.75){
+    x+=a
+    z+=b
+    n++
+   }
+  }
+  if(n<4)return false
+  pin.center.set(x/n,0,z/n)
+  return true
+ })
+}
 async function dimGround(key){
  const image=await new Promise((done,fail)=>{
   const picture=new Image()
@@ -89,8 +118,11 @@ async function fetchAround(key){
    if(!r.ok)throw new Error(r.status)
    return r.arrayBuffer()
   })])
-  const group=dim.groups[key]=new THREE.Group()
-  group.add(sheet,dimTowers(key),...dimPlain(key,new Int16Array(data)))
+  const group=new THREE.Group(),boxes=new Int16Array(data),[cx,cz]=aroundAreas[key].mid,every=Math.ceil(boxes.length/6/150)
+  dimSpots[key]=[]
+  for(let i=0;i<boxes.length/6;i+=every)dimSpots[key].push([cx+boxes[i*6]/3,cz+boxes[i*6+1]/3])
+  dim.groups[key]=group
+  group.add(sheet,dimTowers(key),...dimPlain(key,boxes))
   for(const mesh of group.children)mesh.frustumCulled=!mesh.isInstancedMesh
   group.visible=false
   scene.add(group)
