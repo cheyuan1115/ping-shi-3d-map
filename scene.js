@@ -306,8 +306,10 @@ grove.castShadow=true
 parkTrees.length=0
 return grove
 }
-zones.slice(areaStart.huwei.zones,areaStart.east.zones).forEach(plantPark)
-scene.add(growTrees())
+for(const name of ['huwei','jiufen','zhengzi','anping','barclay']){
+ zones.slice(...spanOf(name,'zones',zones.length)).forEach(plantPark)
+ if(parkTrees.length)scene.add(growTrees())
+}
 const trees=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),420)
 const dummy=new THREE.Object3D()
 let treeCount=0
@@ -416,7 +418,7 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
  projectMeshes.push(joined||scene.children.slice(before))
  labels.push({label,center,group:projectMeshes[i][0],area:projectArea(i),top:Math.max(...parts.map(p=>p[6])),plain:/號$/.test(name)})
 })
-const targets=()=>pickable.filter(m=>m.visible&&(m.parent||projectArea(m.userData.index)===area))
+const targets=()=>pickable.filter(m=>m.visible&&(m.parent?m.parent===scene||m.parent.visible:projectArea(m.userData.index)===area))
 const blockTargets=()=>blockMeshes.filter(m=>m.parent===scene||m.parent.visible)
 let selected=-1
 function focusProject(i){
