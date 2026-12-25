@@ -271,14 +271,28 @@ const parkTrees=[]
 const parkWater=[...jiufen.water,...zhengzi.water]
 function plantPark([,use,,,points]){
  if(use!=='park')return
- const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
- for(let x=Math.min(...xs)+4;x<Math.max(...xs);x+=11)for(let z=Math.min(...zs)+4;z<Math.max(...zs);z+=11){
-  const a=x+Math.sin(x*12.9+z*78.2)*4,b=z+Math.sin(x*39.3+z*11.1)*4
-  if([[4,0],[-4,0],[0,4],[0,-4]].every(([i,j])=>inside(a+i,b+j,points)&&!parkWater.some(pond=>inside(a+i,b+j,pond))))parkTrees.push([a,b])
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
+ // Only the water beside this park matters: testing every pond of a district for every tree froze the page
+ const ponds=parkWater.filter(pond=>pond.some(p=>p[0]>x0-9)&&pond.some(p=>p[0]<x1+9)&&pond.some(p=>p[1]>z0-9)&&pond.some(p=>p[1]<z1+9)).map(pond=>{
+  const a=pond.map(p=>p[0]),b=pond.map(p=>p[1])
+  return [pond,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b)]
+ })
+ // Very large parks get their trees further apart
+ const step=Math.max(11,Math.sqrt((x1-x0)*(z1-z0)/2500))
+ // Edges of a shape near one column of trees, and whether a point is inside, counting those edges on one side of it
+ const edges=(shape,x)=>shape.map((p,i)=>[p,shape[(i+1)%shape.length]]).filter(([p,q])=>Math.min(p[0],q[0])<x+9&&Math.max(p[0],q[0])>x-9)
+ const within=(x,z,sides)=>sides.reduce((odd,[p,q])=>(p[0]>x)!==(q[0]>x)&&z<p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0])?!odd:odd,false)
+ for(let x=x0+4;x<x1;x+=step){
+  const sides=edges(points,x)
+  if(sides.length)for(let z=z0+4;z<z1;z+=step){
+   const a=x+Math.sin(x*12.9+z*78.2)*4,b=z+Math.sin(x*39.3+z*11.1)*4
+   if([[4,0],[-4,0],[0,4],[0,-4]].every(([i,j])=>within(a+i,b+j,sides)&&!ponds.some(([pond,u0,u1,v0,v1])=>a+i>=u0&&a+i<=u1&&b+j>=v0&&b+j<=v1&&inside(a+i,b+j,pond))))parkTrees.push([a,b])
+  }
  }
 }
 function growTrees(){
-const grove=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial(),parkTrees.length)
+// Many trees are drawn with fewer faces each
+const grove=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,parkTrees.length>9000?0:1),new THREE.MeshLambertMaterial(),parkTrees.length)
 const spot=new THREE.Object3D()
 parkTrees.forEach(([x,z],i)=>{
  const r=2.2+Math.abs(Math.sin(i*32))*2
@@ -360,7 +374,7 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
  groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9,coast:11,annan:13}[projectArea(i)]+(houses.has(name)?1:0)].append(new Option(name,i))
  const center=new THREE.Vector3()
  const before=scene.children.length
- const joined=i>=areaStart.barclay.projects?[]:null
+ const joined=isWide(projectArea(i))?[]:null
  for(const part of parts){
   const [,x,z,w,d,h,levels]=part,turn=turned(part)
   if(joined){
@@ -734,15 +748,12 @@ function render(){
  const used=[]
  const buildings=[...labels,...stations]
  const here=item=>shows(item.area||'pingshi')
- for(const item of landMode?buildings:landLabels)item.label.hidden=true
- for(const item of buildings)if(!here(item))item.label.hidden=true
- for(const item of useLabels)item.label.hidden=true
  const distance=camera.position.distanceTo(controls.target)
  // From afar a whole district only names its taller buildings
  const crowded=item=>isWide(area)&&item.top&&(distance>1300&&item.plain||distance>2600&&item.top<14||distance>1800&&item.top<8)
- for(const item of labels)if(crowded(item))item.label.hidden=true
- const publicPins=amenityLabels.filter(({label,center},i)=>{
-  label.hidden=true
+ // Labels to show; the others are hidden at the end, so that only changes reach the page
+ const shown=new Set()
+ const publicPins=amenityLabels.filter(({label},i)=>{
   if(!here(amenityLabels[i])||selected>=0||landMode||useMode||sunMode||pickExtra)return false
   if(i>=ownFacilities||area!=='pingshi'){
    const bike=label.textContent.startsWith('單車')
@@ -751,27 +762,29 @@ function render(){
   if(facilityMode)return i<16||distance<850
   return i<8||distance<500
  })
- if(facilityMode||useMode)for(const item of buildings)item.label.hidden=true
  const visible=useMode?useLabels.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...publicPins]
  visible.forEach(item=>{
   const {center,label,group}=item
   const p=center.clone().project(camera)
   const x=(p.x+1)*innerWidth/2
   let y=(1-p.y)*innerHeight/2-8
-  label.hidden=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]
-  if(label.hidden)return
+  const off=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]
+  if(off)return
+  if(!item.width)label.hidden=false
   const anchor=y
   const half=(item.width||(item.width=label.offsetWidth))/2
   while(used.some(([u,v,w])=>Math.abs(u-x)<w+half+3&&Math.abs(y-v)<26))y-=27
   if(y<27 || (y<anchor-80 && !landMode && !facilityMode)){
-   label.hidden=true
    return
   }
   label.style.setProperty('--stem',(anchor-y)+'px')
   used.push([x,y,half])
+  shown.add(label)
+  if(label.hidden)label.hidden=false
   label.style.left=x+'px'
   label.style.top=y+'px'
  })
+ for(const list of [labels,stations,landLabels,useLabels,amenityLabels])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
 }
 function resize(){
  for(const item of [...labels,...stations,...landLabels,...amenityLabels,...useLabels])item.width=0
@@ -781,7 +794,13 @@ function resize(){
  if(selected<0 && details.hidden && !facilityMode && !useMode && !sunMode && !pickExtra)overview(landMode)
  render()
 }
-controls.addEventListener('change',render)
+// One drawing per frame, however many events a frame brings
+let waiting=false
+controls.addEventListener('change',()=>{
+ if(waiting)return
+ waiting=true
+ requestAnimationFrame(()=>{waiting=false;render()})
+})
 window.addEventListener('resize',resize)
 resize()
 

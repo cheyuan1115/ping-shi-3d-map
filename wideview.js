@@ -3,7 +3,7 @@
 const wides={
  east:{name:'東區',file:'east-land.js?v=20261228a',land:()=>eastLand,from:'barclay'},
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
- north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'},
+ north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'zhengzi'},
  south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'},
  coast:{name:'安平區',file:'coast-land.js?v=20270102b',land:()=>coastLand,from:'anping',within:'anping'},
  // A very large district: the ground is drawn in more sheets, finer where people live
