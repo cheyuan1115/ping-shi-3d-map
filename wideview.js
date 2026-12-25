@@ -5,7 +5,7 @@ const wides={
  west:{name:'中西區',file:'west-land.js?v=20261229a',land:()=>westLand,from:'west'},
  north:{name:'北區',file:'north-land.js?v=20261230a',land:()=>northLand,from:'north'},
  south:{name:'南區',file:'south-land.js?v=20270101a',land:()=>southLand,from:'south'},
- coast:{name:'安平區',file:'coast-land.js?v=20270102a',land:()=>coastLand,from:'anping',within:'anping'}
+ coast:{name:'安平區',file:'coast-land.js?v=20270102b',land:()=>coastLand,from:'anping',within:'anping'}
 }
 for(const [key,wide] of Object.entries(wides)){
  const [x,z]=areas[key].aim,plain=new THREE.Mesh(new THREE.PlaneGeometry(...(key==='south'?[9000,12000]:[7000,7600])),new THREE.MeshBasicMaterial({color:0x203b54}))
