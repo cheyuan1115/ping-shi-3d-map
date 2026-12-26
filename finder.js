@@ -63,7 +63,7 @@
  function draw(){
   const v=values()
   result.innerHTML='<p class="finderCount"><b>找到 '+found.length.toLocaleString()+' 個社區</b>'+(found.length?'<button type="button" class="shareFind">分享這組條件</button>':'')+'</p>'+
-   (found.length?'<table class="dense"><thead><tr><th>社區</th><th>坪數</th><th>單價<br>萬／坪</th><th>總價<br>萬</th></tr></thead><tbody>'+found.slice(0,shown).map(x=>'<tr data-i="'+x.i+'" tabindex="0"><td>'+plain(x.name)+(x.lease?' <span class="tenure lease">地上權</span>':'')+'<small>'+x.place+'，'+ageText(x)+'，'+(x.count?'符合 '+x.count+' 筆':'近兩年無成交')+'</small></td><td>'+(x.size?x.size.toFixed(1):'－')+'</td><td>'+(x.price?x.price.toFixed(1):'－')+'</td><td>'+(x.total?Math.round(x.total).toLocaleString():'－')+'</td></tr>').join('')+'</tbody></table>'+
+   (found.length?'<table class="dense"><thead><tr><th>社區</th><th>坪數</th><th>單價<br>萬／坪</th><th>總價<br>萬</th></tr></thead><tbody>'+found.slice(0,shown).map(x=>'<tr data-i="'+x.i+'" tabindex="0"><td>'+plain(x.name)+(x.lease?' <span class="tenure lease">地上權</span>':'')+'<small>'+x.place+'，'+ageText(x)+'，'+(x.count?'符合 '+x.count+' 筆':'近兩年無成交')+'</small>'+compareButton(x.name,true)+'</td><td>'+(x.size?x.size.toFixed(1):'－')+'</td><td>'+(x.price?x.price.toFixed(1):'－')+'</td><td>'+(x.total?Math.round(x.total).toLocaleString():'－')+'</td></tr>').join('')+'</tbody></table>'+
     (found.length>shown?'<button type="button" class="moreFind">再看 '+Math.min(50,found.length-shown)+' 個</button>':''):'<p>可以放寬總價或坪數，或少選一個條件。</p>')+
    '<small>數字是符合條件那幾筆的中位數，成交登記至 '+salesThrough+'，往前兩年。'+(v.t==='house'?'透天單價含土地。':'')+'坪數和單價已扣車位，總價含車位；車位分不出來的成交，選坪數時不列入。這是成交紀錄，不是現在有房子在賣。'+(v.es||v.js?'學區為推算，共同學區也算符合，入學以教育局公告為準。':'')+'</small>'
   result.querySelector('.moreFind')?.addEventListener('click',()=>{

@@ -50,6 +50,7 @@
   return found.map(k=>'<p>'+chip(k)+'：'+effects[k]+'。</p>').join('')+(near?'<p>靠近分級界線，等級可能和鄰地不同。</p>':'')+
   '<small>'+(national?'地質調查及礦業管理中心 1/25,000 圖（2026 年 9 月）。市府沒有公開這一區較細的圖。':'臺南市政府土壤液化潛勢圖。')+'指震度 5 至 6 級時的情況。</small>'+caution
  }
+ globalThis.soilAt=points=>load().then(()=>about(points).found.map(k=>names[k]))
  let count=0
  const schoolsBefore=schoolLine
  schoolLine=points=>{

@@ -34,6 +34,8 @@
    .sort((a,b)=>a[1]-b[1]||!!a[0].off-!!b[0].off||a[0].key.length-b[0].key.length).map(([n])=>n)
  }
 
+ globalThis.findNames=findNames
+
  // Addresses
  let roads=null,asking=null
  const parts={}

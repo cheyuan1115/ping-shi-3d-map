@@ -37,6 +37,7 @@
   const url=new URL(location.href)
   if(url.searchParams.get('p')===name)return
   url.searchParams.delete('find')
+  url.searchParams.delete('vs')
   url.searchParams.set('p',name)
   url.hash=''
   try{

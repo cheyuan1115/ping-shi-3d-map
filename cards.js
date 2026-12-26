@@ -77,7 +77,7 @@
    top.after(acts)
   }
   acts.className='acts'
-  acts.insertAdjacentHTML('beforeend',shareLink.button(top.dataset.name))
+  acts.insertAdjacentHTML('beforeend',shareLink.button(top.dataset.name)+compareButton(top.dataset.name))
   keepAddress(top.dataset.name)
   if(!sheets[0].childElementCount)sheets[0].innerHTML='<p>還沒有成交登錄。</p>'
   const at=projectAt.get(top.dataset.name),sale=sheets[0].querySelector(':scope>.forsale')
@@ -177,10 +177,14 @@
    render()
   },()=>{})
  }
- function stationsNear(i){
+ globalThis.stationsOf=i=>{
   const [x,z]=middleOf(i),found=[]
   for(const [text,far] of metroPins.filter(p=>p.stop).map(p=>[p.label.textContent,Math.hypot(p.center.x-x,p.center.z-z)]).sort((a,b)=>a[1]-b[1]))
    if(far<1500&&found.length<2&&!found.some(f=>f[0][0]===text[0]))found.push([text,far])
+  return found
+ }
+ function stationsNear(i){
+  const found=stationsOf(i)
   return found.length?'<p><b class="lotname">捷運（規劃中，尚未通車）</b><br>'+found.map(([text,far])=>plain(text)+(/站$/.test(text)?'':'站')+'，直線約 '+Math.round(far/10)*10+' 公尺').join('<br>')+'</p>':''
  }
  // The building itself: an orange shell, and a faint one that shows through what stands in front
