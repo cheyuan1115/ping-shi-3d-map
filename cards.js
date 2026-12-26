@@ -48,7 +48,9 @@
  // The builder in one line: the name it is sold under, with the company that filed it where that is another name
  window.makerOf=name=>{
   const firm=(builders[name]||[]).join('、'),brand=brands[name]?.[0]||'',stem=brand.replace(/(土地|資產|房地產|地產)?(開發|建設|建築|機構|地產)+$/,'')
-  return !brand||firm.includes(stem)?firm||brand:brand+(firm?'（登記起造人 '+firm+'）':'')
+  if(!brand||firm.includes(stem))return firm
+  const extra=[brands[name][1]==='案名'?'依案名判斷':'',firm?'登記起造人 '+firm:''].filter(Boolean).join('，')
+  return brand+(extra?'（'+extra+'）':'')
  }
  function arrange(){
   const top=details.querySelector(':scope>.topline')
@@ -86,13 +88,13 @@
   const why=noReport(top.dataset.name)
   if(why)acts.insertAdjacentHTML('afterend','<p class="noreport" style="margin:4px 0"><small>'+why+'，不提供開價報告</small></p>')
   keepAddress(top.dataset.name)
-  const name=top.dataset.name,firm=builders[name],brand=brands[name]
+  const name=top.dataset.name,firm=builders[name],brand=brands[name],byName=brand?.[1]==='案名'
   const said=(head,text)=>'<b class="lotname">'+head+'</b> '+plain(text)
-  const told=brand?'<small>建商依<a target="_blank" rel="noopener" href="'+(brand[1]||projects[projectAt.get(name)][2])+'">這個來源</a>。</small>':''
+  const told=!brand?'':byName?'<small>建商是依案名系列判斷，沒有逐案查證。</small>':'<small>建商依<a target="_blank" rel="noopener" href="'+(brand[1]||projects[projectAt.get(name)][2])+'">這個來源</a>。</small>'
   const filed=firm?'<small>'+(brand?'起造人是':'這是')+'預售備查時登記的'+(brand?'公司':'起造人，多半就是建商')+'，也可能是為這個案子成立的公司、關係企業或合建的一方。來源：<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/176351">內政部預售屋備查資料</a></small>':''
   sheets[1].insertAdjacentHTML('afterbegin','<p class="builder">'+(brand?said('建商',brand[0])+(firm?'<br>'+said('登記起造人',firm.join('、')):''):firm?said('建商',firm.join('、')):said('建商','沒有查到')+'<br><small>內政部只公開 2021 年 7 月以後申報的預售案。</small>')+(told||filed?'<br>'+told+filed:'')+'</p>')
   if(!sheets[0].childElementCount)sheets[0].innerHTML='<p>還沒有成交登錄。</p>'
-  if(brand||firm)sheets[0].insertAdjacentHTML('afterbegin','<p class="maker" style="margin:0">'+said('建商',brand?brand[0]:firm.join('、'))+'</p>')
+  if(brand||firm)sheets[0].insertAdjacentHTML('afterbegin','<p class="maker" style="margin:0">'+said('建商',brand?brand[0]:firm.join('、'))+(byName?' <small style="display:inline">依案名判斷</small>':'')+'</p>')
   const at=projectAt.get(top.dataset.name),sale=sheets[0].querySelector(':scope>.forsale')
   const school=sheets[2].querySelector(':scope>.schoolLine'),near=storeLine(...middleOf(at))+stationsNear(at)
   school?school.insertAdjacentHTML('afterend',near):sheets[2].insertAdjacentHTML('afterbegin',near)
