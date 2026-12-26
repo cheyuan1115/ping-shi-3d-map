@@ -45,6 +45,11 @@
   row.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-selected',k===n))
   sheets.forEach((s,k)=>{s.hidden=k!==n})
  }
+ // The builder in one line: the name it is sold under, with the company that filed it where that is another name
+ window.makerOf=name=>{
+  const firm=(builders[name]||[]).join('、'),brand=brands[name]?.[0]||'',stem=brand.replace(/(土地|資產|房地產|地產)?(開發|建設|建築|機構|地產)+$/,'')
+  return !brand||firm.includes(stem)?firm||brand:brand+(firm?'（登記起造人 '+firm+'）':'')
+ }
  function arrange(){
   const top=details.querySelector(':scope>.topline')
   if(!top||details.querySelector(':scope>.tabs'))return
@@ -81,10 +86,13 @@
   const why=noReport(top.dataset.name)
   if(why)acts.insertAdjacentHTML('afterend','<p class="noreport" style="margin:4px 0"><small>'+why+'，不提供開價報告</small></p>')
   keepAddress(top.dataset.name)
-  const firm=builders[top.dataset.name]
-  sheets[1].insertAdjacentHTML('afterbegin',!firm?'<p class="builder"><b class="lotname">建商</b> 官方資料沒有<br><small>內政部只公開 2021 年 7 月以後申報的預售案；下面的說明若有寫建商，是另外查到的。</small></p>':'<p class="builder"><b class="lotname">建商</b> '+firm.map(plain).join('、')+'<br><small>這是預售備查時登記的起造人，多半就是建商；也可能是關係企業或合建的一方，和廣告上的品牌不一定相同。來源：<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/176351">內政部預售屋備查資料</a></small></p>')
+  const name=top.dataset.name,firm=builders[name],brand=brands[name]
+  const said=(head,text)=>'<b class="lotname">'+head+'</b> '+plain(text)
+  const told=brand?'<small>建商依<a target="_blank" rel="noopener" href="'+(brand[1]||projects[projectAt.get(name)][2])+'">這個來源</a>。</small>':''
+  const filed=firm?'<small>'+(brand?'起造人是':'這是')+'預售備查時登記的'+(brand?'公司':'起造人，多半就是建商')+'，也可能是為這個案子成立的公司、關係企業或合建的一方。來源：<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/176351">內政部預售屋備查資料</a></small>':''
+  sheets[1].insertAdjacentHTML('afterbegin','<p class="builder">'+(brand?said('建商',brand[0])+(firm?'<br>'+said('登記起造人',firm.join('、')):''):firm?said('建商',firm.join('、')):said('建商','沒有查到')+'<br><small>內政部只公開 2021 年 7 月以後申報的預售案。</small>')+(told||filed?'<br>'+told+filed:'')+'</p>')
   if(!sheets[0].childElementCount)sheets[0].innerHTML='<p>還沒有成交登錄。</p>'
-  if(firm)sheets[0].insertAdjacentHTML('afterbegin','<p class="maker" style="margin:0"><b class="lotname">建商</b> '+firm.map(plain).join('、')+'</p>')
+  if(brand||firm)sheets[0].insertAdjacentHTML('afterbegin','<p class="maker" style="margin:0">'+said('建商',brand?brand[0]:firm.join('、'))+'</p>')
   const at=projectAt.get(top.dataset.name),sale=sheets[0].querySelector(':scope>.forsale')
   const school=sheets[2].querySelector(':scope>.schoolLine'),near=storeLine(...middleOf(at))+stationsNear(at)
   school?school.insertAdjacentHTML('afterend',near):sheets[2].insertAdjacentHTML('afterbegin',near)
