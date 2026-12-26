@@ -76,21 +76,49 @@ const schoolFile='schools.js?v=c5e3c92e8c';
  const caution='<small>116 學年度學區，由門牌里鄰推算；預售與新建案的門牌可能不同。入學以戶籍與教育局公告為準。<a target="_blank" rel="noopener" href="'+source+'">市府公告</a></small>'
  // A project is looked up at the middle of each of its buildings
  const spotsOf=i=>projects[i][4].map(part=>[part[1],part[2]])
- const plainHome=homeLine
+ // One line to read at once, with distances and remarks behind it
+ function shortText(points){
+  return Object.entries(levels).map(([name,text])=>{
+   const {schools,zones}=schoolZones[name],found=[...new Set(points.map(p=>zoneOf(name,...p)))].filter(k=>k>=0)
+   const each=found.map(k=>[...zones[k][0],...zones[k][1]].map(i=>schools[i][0]).join('或'))
+   return '<span class="schoolShort"><b>'+text+'</b> '+(each.join('／')||'查無學區')+'</span>'
+  }).join('')
+ }
  let asked=0
+ schoolLine=points=>{
+  const id='schoolLine'+ ++asked
+  const put=html=>{
+   const place=document.getElementById(id)
+   if(place)place.innerHTML=html
+  }
+  // Right under the title, once the card has been written
+  queueMicrotask(()=>{
+   const place=document.getElementById(id)
+   if(place&&details.contains(place))details.querySelector('b').after(place)
+  })
+  load().then(()=>setTimeout(()=>put('<summary>學區'+shortText(points)+'</summary>'+schoolText(points)+caution)),()=>put('<summary>學區</summary><p>學區資料載入失敗，請重新整理網頁。</p>'))
+  return '<details class="schoolLine" id="'+id+'"><summary>學區 <span class="schoolShort">載入中…</span></summary></details>'
+ }
+ const plainHome=homeLine
  homeLine=name=>{
   const i=projectAt.get(name)
-  if(i===undefined||!projects[i][4].length)return plainHome(name)
-  const id='schoolLine'+ ++asked
-  const fill=()=>{
-   const place=document.getElementById(id)
-   if(place)place.innerHTML='<summary>學區</summary>'+schoolText(spotsOf(i))+caution
-  }
-  load().then(()=>setTimeout(fill),()=>{
-   const place=document.getElementById(id)
-   if(place)place.innerHTML='<summary>學區</summary><p>學區資料載入失敗，請重新整理網頁。</p>'
-  })
-  return plainHome(name)+'<details id="'+id+'"><summary>學區</summary><p>載入中…</p></details>'
+  return plainHome(name)+(i===undefined||!projects[i][4].length?'':schoolLine(spotsOf(i)))
+ }
+ // Other buildings and lots: the place that was clicked. A card that is drawn again for the same lot keeps its place
+ const spots=new Map()
+ function addLine(zone){
+  if(clickSpot)spots.set(zone,clickSpot)
+  const spot=spots.get(zone)
+  if(spot&&!details.querySelector('.schoolLine'))details.querySelector('b').insertAdjacentHTML('afterend',schoolLine([spot]))
+ }
+ const zoneCard=showZone,blockCard=showBlock
+ showZone=i=>{
+  zoneCard(i)
+  addLine(i)
+ }
+ showBlock=b=>{
+  blockCard(b)
+  addLine(zoneOfBlock(b))
  }
  function drop(){
   if(!group)return

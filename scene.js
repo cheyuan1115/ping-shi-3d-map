@@ -805,12 +805,20 @@ document.querySelector('#names').onclick=e=>{
  render()
  e.target.textContent=container.hidden?'顯示案名':'隱藏案名'
 }
+// Filled by schoolview.js: the schools of a place, for any card. clickSpot: where the click being handled met a building or the ground
+let schoolLine=()=>'',clickSpot=null
 let start
 renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY]})
 renderer.domElement.addEventListener('pointerup',e=>{
  if(!start||Math.hypot(start[0]-e.clientX,start[1]-e.clientY)>5)return
  const ray=new THREE.Raycaster()
  ray.setFromCamera(new THREE.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
+ const wall=ray.intersectObjects(blockTargets(),false)[0]?.point,ground=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
+ // A step into the wall, away from the camera
+ clickSpot=wall?[wall.x+ray.ray.direction.x*.5,wall.z+ray.ray.direction.z*.5]:ground?[ground.x,ground.z]:null
+ try{click(ray)}finally{clickSpot=null}
+})
+function click(ray){
  if(pickExtra)return pickExtra(ray)
  if(sunMode)return pickSun(ray)
  const hit=!landMode&&!useMode&&ray.intersectObjects(targets(),false)[0]
@@ -823,7 +831,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!shows(zoneRegion(zone)))setArea(zoneRegion(zone))
   showZone(zone)
  }
-})
+}
 const zoneWalls=buildZoneWalls(),zoneRegions=Object.keys(areas),wallsMade=new Set()
 const useButton=document.querySelector('#use')
 const legend=document.querySelector('#legend')

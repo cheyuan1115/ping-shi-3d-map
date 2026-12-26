@@ -221,7 +221,7 @@
    const own=plain(street)+number
    {
     const rows=block<0?[]:blockAll(block).filter(r=>doorOf(r[0])===own).reverse()
-    details.innerHTML='<button aria-label="關閉">×</button><b>'+cell(title)+'</b><p>'+districtName(key)+'</p>'+
+    details.innerHTML='<button aria-label="關閉">×</button><b>'+cell(title)+'</b><p>'+districtName(key)+'</p>'+schoolLine([[x,z]])+
      (near.length?'<p><b class="lotname">'+(near[0][1]<=3?'位在這個建案':'附近的建案')+'</b></p>'+near.map(([i,d])=>'<button class="go near" data-project="'+i+'">'+cell(projects[i][0])+(d>3?'（約 '+Math.round(d)+' 公尺）':'')+'</button>').join(''):'')+
      (rows.length?'<p><b class="lotname">這個門牌的成交 '+rows.length+' 筆</b></p>'+blockRows(rows):'')+
      (block<0?'':'<p><button class="go" data-around>看整個街廓的成交（'+blockAll(block).length+' 筆）</button></p>')+
