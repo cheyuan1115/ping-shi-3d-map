@@ -23,6 +23,10 @@
   if(at===undefined)names.push({name,key:loose(name),district,house,go:show,off:true})
   else if(loose(on)!==loose(name))names.push({name,key:loose(name),area:projectArea(at),house,as:on,go:()=>focusProject(at)})
  }
+ for(const [name,title] of Object.entries(registryNames)){
+  const i=projectAt.get(name)
+  names.push({name:title,key:loose(title),area:projectArea(i),house:houses.has(name),as:name,go:()=>focusProject(i)})
+ }
  function findNames(text){
   const want=loose(text)
   if(!want)return []

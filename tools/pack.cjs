@@ -46,8 +46,10 @@ const split=(table,where)=>{
  }
  return out
 }
+// The city's list of management committees: name, buildings, floors above and below ground, occupancy permit, founded
+const registry=JSON.parse(read('data/registry.json'))
 const byName=t=>split(t,n=>place.get(n)),byBlock=t=>split(t,b=>blockPack(Number(b)))
-const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),facts:byName(all.facts),blockSales:byBlock(all.blockSales)}
+const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),facts:byName(all.facts),registry:byName(registry.rows),blockSales:byBlock(all.blockSales)}
 const past={pastSales:byName(all.pastSales),pastBlocks:byBlock(all.pastBlocks)}
 const lines=t=>'{\n'+Object.entries(t).map(([k,v])=>' '+json(k)+':'+json(v)).join(',\n')+'\n}'
 const parts=(set,k)=>'{'+Object.entries(set).map(([name,t])=>name+':'+lines(t[k])).join(',\n')+'}'
@@ -60,13 +62,14 @@ for(const k of packs){
 // 1 when only the last three years count], [sales that name a management organisation, sales that say either].
 // blockSales: completed homes sold in each block since 2021: address, type, year and month, price per ping, floor area, land (ping), total, year built, reason.
 const salesThrough=${json(all.salesThrough)}
-const sales={},setAside={},transfers={},registered={},blockSales={},facts={}
+const sales={},setAside={},transfers={},registered={},blockSales={},facts={},registry={}
 function takeSales(part){
  Object.assign(sales,part.sales)
  Object.assign(setAside,part.setAside)
  Object.assign(transfers,part.transfers)
  Object.assign(registered,part.registered)
  Object.assign(facts,part.facts)
+ Object.assign(registry,part.registry)
  Object.assign(blockSales,part.blockSales)
 }
 `:''
@@ -89,7 +92,7 @@ const summary=Object.entries(all.sales).map(([name,list])=>' '+json(name)+':'+js
 write('summary.js',note+`// Per project: 1 for houses, then for 2023 on and for the last year: median price per ping, highest, 1 when that was a resold contract,
 // median total, highest total, 1 when that was a resold contract, number of sales
 const summary={
-`+summary.join(',\n')+'\n}\n')
+`+summary.join(',\n')+'\n}\n// Names in the list of management committees for buildings that the map calls by their address\nconst registryNames='+json(registry.names)+'\n')
 // Named buildings as boxes for the dim surroundings, written like around/<district>.bin
 const mids=new Function('return {'+/const aroundAreas=\{([\s\S]*?)\}\s*(?:\n|$)/.exec(read('around.js'))[1]+'}')()
 for(const k of later){
