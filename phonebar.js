@@ -8,7 +8,7 @@ const make=(tag,id,text='')=>Object.assign(document.createElement(tag),{id,textC
 const bar=make('div','bar'),areaKey=make('button','barArea'),modeKey=make('button','barMode'),off=make('button','barOff','✕')
 const extra=make('span','barExtra'),credit=make('p','barCredit')
 const transit=$('#transit'),search=$('select'),header=$('header'),nav=$('nav'),footer=$('footer')
-const modes=['finder','use','sunlight','price','rank','school','amenities','land','metro'].map(id=>document.getElementById(id))
+const modes=['finder','use','sunlight','price','rank','school','flood','amenities','land','metro'].map(id=>document.getElementById(id))
 const moved=[$('#plan'),$('#names'),nav.querySelector('a')]
 off.setAttribute('aria-label','關閉目前功能')
 for(const key of [areaKey,modeKey])key.setAttribute('aria-expanded','false')
