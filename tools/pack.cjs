@@ -13,7 +13,7 @@ const fringed=later.filter(k=>read(k+'.js').includes('const '+k+'Fringe='))
 const page=['projects.js','metro.js','zoning.js',...first.map(k=>k+'.js')].map(read).join('\n;')
 const early=new Function(page+';return Object.keys(uses)')()
 const all=new Function(page+'\n;'+later.map(k=>read(k+'.js')).join('\n;')+'\n;'+read('prices.js')+'\n;'+read('history.js')+'\n;'+read('rank.js')+
- `;return {projects,zones,blockNames,areaStart,uses,houses,sales,setAside,transfers,registered,blockSales,pastSales,pastBlocks,rankThrough,salesThrough,
+ `;return {projects,zones,blockNames,areaStart,uses,houses,sales,facts,setAside,transfers,registered,blockSales,pastSales,pastBlocks,rankThrough,salesThrough,
  facilities:{${later.map(k=>k+':'+k+'Facilities').join(',')}},fringe:{${fringed.map(k=>k+':'+k+'Fringe').join(',')}}}`)()
 const starts=Object.entries(all.areaStart)
 // The updater files the sales of a block by its number, so its ranges have to be those of the map: once they were one off, sales stood in the wrong block
@@ -47,7 +47,7 @@ const split=(table,where)=>{
  return out
 }
 const byName=t=>split(t,n=>place.get(n)),byBlock=t=>split(t,b=>blockPack(Number(b)))
-const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),blockSales:byBlock(all.blockSales)}
+const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),facts:byName(all.facts),blockSales:byBlock(all.blockSales)}
 const past={pastSales:byName(all.pastSales),pastBlocks:byBlock(all.pastBlocks)}
 const lines=t=>'{\n'+Object.entries(t).map(([k,v])=>' '+json(k)+':'+json(v)).join(',\n')+'\n}'
 const parts=(set,k)=>'{'+Object.entries(set).map(([name,t])=>name+':'+lines(t[k])).join(',\n')+'}'
@@ -56,14 +56,17 @@ for(const k of packs){
 // Then: reason when set aside, unit, rooms, parking price (10,000 TWD, 0 when not split out).
 // setAside: rows left out of the medians, with the reason. registered: distinct units with a contract that was not cancelled.
 // transfers: presale contracts sold on: year and month, price per ping with parking at its first price (0 unknown), floor area, total, first total, unit.
+// facts: [median share of common area in %, sales, usual range], [kind of parking, sales, median price of one space (10,000 TWD), usual range,
+// 1 when only the last three years count], [sales that name a management organisation, sales that say either].
 // blockSales: completed homes sold in each block since 2021: address, type, year and month, price per ping, floor area, land (ping), total, year built, reason.
 const salesThrough=${json(all.salesThrough)}
-const sales={},setAside={},transfers={},registered={},blockSales={}
+const sales={},setAside={},transfers={},registered={},blockSales={},facts={}
 function takeSales(part){
  Object.assign(sales,part.sales)
  Object.assign(setAside,part.setAside)
  Object.assign(transfers,part.transfers)
  Object.assign(registered,part.registered)
+ Object.assign(facts,part.facts)
  Object.assign(blockSales,part.blockSales)
 }
 `:''

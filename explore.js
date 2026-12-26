@@ -310,6 +310,16 @@ function showHouses(i){
  (aside.length?'<p>* 未計入中位數。</p>':'')+pastSection(name)+'<p>透天含整塊土地，每坪單價不能和大樓直接比較。</p><small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次。中位數只用 2021 年起的登記，依門牌與完工日歸戶。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
+// Common area, parking prices and management, from the registered sales
+function factLines(name){
+ const [share,parking,manage]=facts[name]||[]
+ let html=''
+ if(share)html+='<p><b class="lotname">公設比</b> 約 '+share[0].toFixed(1)+'%（'+(share[1]>1?share[1]+' 筆的中位數，多為 '+share[2].toFixed(1)+'% 至 '+share[3].toFixed(1)+'%':'只有 1 筆')+'）</p>'
+ if(parking?.length)html+='<table><tr><th>車位</th><th>筆數</th><th>每位中位數<br><small>萬</small></th><th>多為<br><small>萬</small></th></tr>'+parking.map(([kind,n,price,low,high,late])=>'<tr><td>'+kind+(late?'':'<br><small>2021 年起</small>')+'</td><td>'+n+'</td><td>'+price+'</td><td>'+(low===high?'－':low+' 至 '+high)+'</td></tr>').join('')+'</table>'
+ if(manage&&manage[0]>manage[1]*.8)html+='<p><b class="lotname">管理組織</b> 有（依成交登記）</p>'
+ else if(manage&&manage[0]<manage[1]*.2)html+='<p><b class="lotname">管理組織</b> 登記為無</p>'
+ return html&&'<details class="facts" open><summary>公設比與車位</summary>'+html+'<small>由成交登記計算，不是建商公布的數字。公設比不含車位，雨遮等附屬建物算專有；車位取近 3 年，不足 3 筆則用 2021 年起。「多為」在 10 筆以上時去掉最高、最低各一成。</small></details>'
+}
 function showPrice(i,part,floor){
  if(houses.has(projects[i][0]))return showHouses(i)
  const name=projects[i][0],tower=part?towerOf(name,part):'',s=priceStats(name,tower)
@@ -323,7 +333,7 @@ function showPrice(i,part,floor){
   const at=floor?priceStats(name,tower,floor,floor):null
   html+='<p>每坪中位數 <b>'+s.median.toFixed(1)+' 萬元</b><br>'+s.min.toFixed(1)+' 至 '+s.max.toFixed(1)+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）</p>'+
   (floor?'<p>'+floor+' 樓：'+(at?at.count+' 筆，中位數 '+at.median.toFixed(1)+' 萬元':'沒有登錄')+'</p>':'')+
-  '<table><tr><th>樓層</th><th>筆數</th><th>萬元／坪</th></tr>'+line('2 至 '+a+' 樓',priceStats(name,tower,2,a))+line(a+1+' 至 '+b+' 樓',priceStats(name,tower,a+1,b))+line(b+1+' 樓以上',priceStats(name,tower,b+1))+'</table>'+
+  factLines(name)+'<table><tr><th>樓層</th><th>筆數</th><th>萬元／坪</th></tr>'+line('2 至 '+a+' 樓',priceStats(name,tower,2,a))+line(a+1+' 至 '+b+' 樓',priceStats(name,tower,a+1,b))+line(b+1+' 樓以上',priceStats(name,tower,b+1))+'</table>'+
   '<table><tr><th>成交季</th><th>筆數</th><th>萬元／坪</th></tr>'+quarters.map(q=>{
    const rows=s.rows.filter(r=>Math.floor(r[2]/100)+' Q'+Math.ceil(r[2]%100/3)===q)
    return line(q,{count:rows.length,median:middle(rows.map(r=>r[3]))})

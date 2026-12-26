@@ -3,14 +3,17 @@
 // Then: reason when set aside, unit, rooms, parking price (10,000 TWD, 0 when not split out).
 // setAside: rows left out of the medians, with the reason. registered: distinct units with a contract that was not cancelled.
 // transfers: presale contracts sold on: year and month, price per ping with parking at its first price (0 unknown), floor area, total, first total, unit.
+// facts: [median share of common area in %, sales, usual range], [kind of parking, sales, median price of one space (10,000 TWD), usual range,
+// 1 when only the last three years count], [sales that name a management organisation, sales that say either].
 // blockSales: completed homes sold in each block since 2021: address, type, year and month, price per ping, floor area, land (ping), total, year built, reason.
 const salesThrough="2026/12/10"
-const sales={},setAside={},transfers={},registered={},blockSales={}
+const sales={},setAside={},transfers={},registered={},blockSales={},facts={}
 function takeSales(part){
  Object.assign(sales,part.sales)
  Object.assign(setAside,part.setAside)
  Object.assign(transfers,part.transfers)
  Object.assign(registered,part.registered)
+ Object.assign(facts,part.facts)
  Object.assign(blockSales,part.blockSales)
 }
 takeSales({sales:{
@@ -100,6 +103,25 @@ registered:{
  "裕敬路 282～292 號":4,
  "裕華一街 28、30 號":4,
  "裕孝路 698～706 號":33
+},
+facts:{
+ "國城寳實":[0,[["坡道平面",617,205,195,215,1]],0],
+ "浩瀚無極":[0,[["坡道平面",85,225,215,250,1]],0],
+ "平實薈・厚森":[0,[["坡道平面",56,205,180,220,1]],0],
+ "清景麟夢公園":[0,[["坡道平面",145,165,155,185,1]],0],
+ "艾美新時代":[0,[["坡道平面",258,145,135,155,0]],0],
+ "和宜世界巨星":[[32.5,170,32.5,32.6],[["坡道平面",7,151,141,161,1]],[170,170]],
+ "宗大虎隱":[0,[["坡道平面",56,235,220,245,1]],0],
+ "日東昇 Park626 森美":[0,[["坡道平面",19,205,190,220,1]],0],
+ "春福裕境":[0,[["坡道平面",11,185,160,195,1]],0],
+ "永龍 VA6 巴哈":[0,[["坡道平面",11,195,195,205,1]],0],
+ "舜之璽":[[35,31,35,35],[["坡道平面",27,200,180,215,1]],[31,31]],
+ "府都KT":[[38.1,34,37.4,38.1],[["坡道平面",34,140,130,170,0]],[34,34]],
+ "鄉景平實苑":[[22.5,11,22,31.1],[["一樓平面",9,180,180,200,1]],[11,11]],
+ "裕敬五街 5～11 號":[[25,19,25,25.1],[["一樓平面",15,130,130,140,0]],[19,19]],
+ "裕義路 266～282 號":[[27.2,9,23.8,27.3],[["一樓平面",2,110,100,120,0]],[9,9]],
+ "裕義路 738 號":[[26.8,7,26.8,26.8],[["一樓平面",1,205,205,205,0]],[7,7]],
+ "裕孝三街 20、22 號":[[29.2,6,29.2,29.2],[["坡道平面",1,150,150,150,0]],[6,6]]
 },
 blockSales:{
  "0":[["裕永一街61號","透天",202102,15.8,60,21.4,950,2002,""],["裕永一街105號","透天",202103,23.4,62.3,22,1460,2002,""],["裕永路28號","透天",202103,32.2,71.5,31.9,2300,2004,""],["裕永一街37號","透天",202210,46.1,85.9,37,3960,2022,""],["裕永路26號","透天",202303,31.9,60.5,26,1928,2004,""],["裕永路26號","透天",202306,36.3,60.5,26,2200,2004,""],["裕永一街47號","透天",202307,50.1,95.7,41,4800,2022,""],["裕永一街39號","透天",202308,46.6,83.2,35.7,3880,2022,""],["裕永一街51號","透天",202310,33.2,63.2,22.1,2100,2002,""],["裕永一街41號","透天",202403,46.6,83.2,35.7,3880,2022,""],["裕永一街97號","透天",202403,33.4,63.4,22.2,2120,2002,""],["裕永一街43號","透天",202403,46.6,83.2,35.7,3880,2022,""],["裕永一街51號","透天",202411,40.4,63.2,22.1,2550,2002,""],["裕永一街53號","透天",202504,30.4,63.2,22.2,1920,2002,""],["裕永一街107號","透天",202505,31.4,63,22.2,1980,2002,""]],

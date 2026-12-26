@@ -6,6 +6,7 @@ file is out. Nothing is written when a download is broken or the totals drop.
 """
 import collections, csv, datetime, functools, io, json, os, re, statistics, subprocess, sys, tempfile, zipfile
 
+import parts
 import plots
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -797,6 +798,11 @@ def quarter_of(end):
     return '%dS%d' % (published.year - 1911, (published.month + 2) // 3)
 
 
+# Sales behind each community, filled by build(), and what data/parts.csv knows about them
+KEPT = collections.defaultdict(list)
+PARTS = parts.load()
+
+
 def update_store(rows, others):
     have = {r['來源'] for r in rows}
     page = fetch('DownloadHistory_ajax_list').decode('utf-8', 'replace')
@@ -815,6 +821,8 @@ def update_store(rows, others):
             continue
         texts = {kind: archive.read('d_lvr_land_%s.csv' % kind).decode('utf-8-sig', 'replace') for kind in 'ab'}
         new = [r for kind in 'ab' for r in relevant(texts[kind], kind, source)]
+        for text in texts.values():
+            parts.take(text, PARTS)
         others += [r for kind in 'ab' for r in plots.pick(texts[kind], kind, source, sys.modules[__name__])]
         # A marker keeps releases without relevant rows from being fetched as new again.
         rows += new or [dict.fromkeys(FIELDS, '') | {'來源': source}]
@@ -841,6 +849,8 @@ def update_store(rows, others):
         if len(new) < before * .95:
             print('season', season, 'looks incomplete:', len(new), 'of', before)
             continue
+        for text in files.values():
+            parts.take(text, PARTS)
         # The last release date is kept as a marker for the date shown on the map.
         rows = [r for r in rows if r['來源'] not in sources] + new
         rows.append(dict.fromkeys(FIELDS, '') | {'來源': max(sources)})
@@ -935,6 +945,7 @@ def build(rows):
     sales, aside, units, later = (collections.defaultdict(list) for _ in range(4))
     other = collections.Counter()
     seen = set()
+    KEPT.clear()
     rows = [r for r in rows if r['編號'] and '建物' in r['交易標的'] or r['檔別'] == 'b']
 
     def is_star(row):
@@ -977,6 +988,7 @@ def build(rows):
             aside[name].append([building, label, month, price, area, total, reason, *extra])
         else:
             sales[name].append([building, floor, month, price, area, total, '', *extra])
+            KEPT[name].append(row)
             parking, bay = extra[2], number(row, '車位移轉總面積平方公尺')
             for when, paid in resold(row):
                 # Parking at its first price. No price per ping when parking is not split out.
@@ -1089,6 +1101,7 @@ def main():
         raise SystemExit('Block sales dropped; nothing written')
     through = max(r['來源'] for r in rows if 'S' not in r['來源'])
     order = [n for n in dict.fromkeys([*PRESALE.values(), *COMMUNITIES, *JIUFEN.values(), *NORTH.values(), *ANPING.values(), *EAST.values(), *WEST.values(), *SOUTH.values(), *sales, *aside]) if sales[n] or units.get(n)]
+    details = parts.facts(PARTS, KEPT, {n for n, c in COMMUNITIES.items() if c.get('house')})
     dump = lambda table: ',\n'.join(" '%s':%s" % (n.replace("'", "\\'"), json.dumps(table[n], ensure_ascii=False, separators=(',', ':'))) for n in order if table.get(n))
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
             '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'
@@ -1101,9 +1114,12 @@ def main():
             '// Presale contracts sold on, from the notes: year and month, price per ping with parking at its first price (0 unknown), floor area, total, first total, unit\n'
             'const transfers={\n' + dump(later) + '\n}\n'
             'const registered={\n' + dump(units) + '\n}\n'
+            '// Common area, parking and management of the buildings, see tools/parts.py\n'
+            'const facts={\n' + dump(details) + '\n}\n'
             '// Completed homes sold in each block outside Ping-shi since 2021. Row: address, type, year and month, price per ping, floor area (ping),\n'
             '// land (ping), total (10,000 TWD), year built, reason when left out of the medians.\n'
             'const blockSales={\n' + ',\n'.join(' %d:%s' % (i, json.dumps(blocks[i], ensure_ascii=False, separators=(',', ':'))) for i in sorted(blocks)) + '\n}\n')
+    parts.save(PARTS, KEPT)
     placed, lost = plots.write(others, sys.modules[__name__])
     with open(STORE, 'w', encoding='utf-8', newline='') as f:
         writer = csv.DictWriter(f, FIELDS, lineterminator='\n')
