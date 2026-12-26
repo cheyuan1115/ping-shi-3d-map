@@ -372,7 +372,7 @@ function listProgress(){
  const place=document.querySelector('#sellList'),groups=[['預售與新建',[]],['已完工',[]],['還沒有成交登錄',[]],['社會住宅，不出售',[]]]
  projects.forEach((p,i)=>{
   const name=p[0]
-  if(!shows(projectArea(i))||!homes[name])return
+  if(!listed(i)||!homes[name])return
   groups[onlyRent(name)?3:!registered[name]?2:finished.has(name)?1:0][1].push([name,i])
  })
  place.textContent=''
@@ -473,7 +473,7 @@ function addPriceRow(name,place,no){
  place.append(row)
 }
 function listPrices(){
- const names=Object.keys(sales).filter(name=>shows(projectArea(projectAt.get(name))))
+ const names=Object.keys(sales).filter(name=>listed(projectAt.get(name)))
  const flats=document.querySelector('#priceList'),rows=document.querySelector('#houseList')
  flats.textContent=rows.textContent=''
  const [what,value]=priceSorts[priceSort],byPrice=(a,b)=>value(b)-value(a)

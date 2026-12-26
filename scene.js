@@ -42,6 +42,24 @@ const projectArea=areaOf('projects')
 const zoneRegion=areaOf('zones')
 // The East District view also lists what stands in Ping-shi and Huweiliao
 const shows=name=>name===area||area==='east'&&(name==='pingshi'||name==='huwei')
+// Development zones drawn as part of their district, each with a view of its own: district, title, x, z, distance, outline
+const spots={
+ jiufen:['annan','安南區・九份子重劃區',-5700,-2850,1500,[[-6359,-3133],[-6358,-3108],[-6352,-3100],[-6208,-2938],[-5970,-2654],[-5962,-2645],[-5911,-2645],[-5934,-2614],[-5928,-2604],[-5751,-2398],[-5746,-2398],[-5626,-2253],[-5613,-2248],[-5596,-2260],[-5502,-2149],[-5495,-2148],[-5125,-2422],[-5118,-2445],[-5098,-2441],[-5048,-2477],[-5067,-2552],[-5129,-2538],[-5142,-2568],[-5189,-2813],[-5061,-2830],[-5077,-2924],[-5141,-2913],[-5141,-2892],[-5203,-2887],[-5208,-2918],[-5229,-2959],[-5223,-2965],[-5249,-3117],[-5234,-3128],[-5247,-3195],[-5262,-3197],[-5298,-3402],[-5304,-3417],[-5312,-3421],[-5347,-3515],[-5339,-3540],[-5379,-3527],[-5387,-3513],[-5406,-3519],[-5786,-3399],[-5780,-3417],[-5786,-3417],[-6090,-3320],[-6164,-3278],[-6359,-3133]]],
+ zhengzi:['north','北區・鄭子寮重劃區',-3650,-2280,2050,[[-4348,-1709],[-4345,-1645],[-4224,-1644],[-4189,-1657],[-4183,-1672],[-4169,-1665],[-4001,-1731],[-3996,-1741],[-3986,-1737],[-3901,-1770],[-3892,-1783],[-3883,-1777],[-3796,-1811],[-3789,-1822],[-3781,-1817],[-3537,-1911],[-3532,-1921],[-3522,-1916],[-3448,-1933],[-3372,-1942],[-3361,-1954],[-3350,-1943],[-3215,-1936],[-3205,-1945],[-3196,-1934],[-3082,-1915],[-3070,-1923],[-3060,-1910],[-2999,-1896],[-2987,-1903],[-2981,-1891],[-2854,-1848],[-2843,-1853],[-2831,-1891],[-2837,-1903],[-2828,-1907],[-2783,-2038],[-2793,-2058],[-2772,-2061],[-2732,-2192],[-2704,-2258],[-2710,-2273],[-2696,-2278],[-2681,-2308],[-2684,-2324],[-2669,-2326],[-2656,-2346],[-2658,-2357],[-2769,-2440],[-2781,-2438],[-2784,-2452],[-2913,-2550],[-2926,-2547],[-2930,-2564],[-2998,-2621],[-3057,-2692],[-3070,-2694],[-3067,-2707],[-3110,-2784],[-3129,-2793],[-3124,-2802],[-3140,-2851],[-3149,-2857],[-3143,-2864],[-3151,-2907],[-3159,-2913],[-3153,-2920],[-3157,-2953],[-3163,-2957],[-3229,-2944],[-3238,-2932],[-3250,-2940],[-3435,-2903],[-3441,-2894],[-3450,-2899],[-3549,-2876],[-3606,-2860],[-3614,-2846],[-3627,-2854],[-3954,-2728],[-3961,-2714],[-3972,-2721],[-4024,-2700],[-4029,-2690],[-4037,-2695],[-4154,-2648],[-4160,-2639],[-4167,-2643],[-4188,-2635],[-4165,-2474],[-4160,-2493],[-4153,-2444],[-4142,-2475],[-4124,-2334],[-4134,-2332],[-4146,-2056],[-4159,-1912],[-4200,-1907],[-4211,-1895],[-4222,-1904],[-4346,-1890],[-4351,-1884],[-4348,-1723],[-4342,-1716],[-4348,-1709]]]
+}
+let spot=''
+const projectRegion=regionOf('projects')
+// What the lists and labels name: the open area, or only its development zone
+const listed=i=>shows(projectArea(i))&&(!spot||projectRegion(i)===spot)
+const inSpot=(x,z)=>{
+ let inside=false
+ const ring=spots[spot][5]
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [a,b]=ring[i],[c,d]=ring[j]
+  if(b>z!==d>z&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside
+ }
+ return inside
+}
 // A building part is [label,x,z,width,depth,height,floors,degrees]; u and v run along its width and depth.
 const turned=part=>(part[7]||0)*Math.PI/180
 function partPoint(part,u,v){
@@ -492,7 +510,7 @@ const menuItem=(name,i)=>groups[{pingshi:0,huwei:1,east:3,west:5,north:7,south:9
 function fillMenu(){
  if(!phone)return
  for(const group of groups)group.replaceChildren()
- projects.forEach(([name],i)=>{if(projectArea(i)===area)menuItem(name,i)})
+ projects.forEach(([name],i)=>{if(projectArea(i)===area&&listed(i))menuItem(name,i)})
  for(const group of groups)group.hidden=!group.childElementCount
 }
 fillMenu()
@@ -640,6 +658,14 @@ function overview(top=false){
  details.hidden=true
  list.value=''
  const ratio=innerWidth/innerHeight
+ if(spot){
+  const [,,x,z,reach]=spots[spot],flat=top||ratio<.85,far=flat?Math.max(reach,1500/ratio):reach
+  controls.target.set(x,0,z)
+  camera.position.set(flat?x:x-far*.55,flat?far:far*.62,flat?z+1:z+far*.45)
+  controls.maxDistance=far*3
+  controls.update()
+  return
+ }
  if(area!=='pingshi'){
   const [x,,z]=areas[area].home
   top=top||ratio<.85
@@ -764,6 +790,7 @@ let areaChanged=()=>{}
 let openWide=()=>{}
 function setArea(next){
  if(area===next)return
+ markSpot('')
  leaveSun()
  area=next
  document.querySelector('header b').textContent=areas[area].title
@@ -782,20 +809,54 @@ function openArea(next){
  if(!brought(next))return fetchFirst(next,()=>openArea(next))
  forget()
  step('打開'+next)
+ markSpot('')
  setArea(next)
  switchLand(false)
 }
 for(const b of document.querySelectorAll('[data-area]'))b.onclick=()=>openArea(b.dataset.area)
-// Development zones drawn as part of their district: open the district and go near (x, z, distance)
-const spots={jiufen:['annan',-5607,-2962,1700],zhengzi:['north',-3583,-2374,1700]}
+const spotWalls={}
+// A glowing wall along the outline of a development zone
+function spotWall(key){
+ const at=[],ring=spots[key][5],high=26
+ ring.slice(1).forEach(([c,d],i)=>{
+  const [a,b]=ring[i]
+  at.push(a,0,b,c,0,d,c,high,d,a,0,b,c,high,d,a,high,b)
+ })
+ const shape=new THREE.BufferGeometry()
+ shape.setAttribute('position',new THREE.Float32BufferAttribute(at,3))
+ const wall=new THREE.Group()
+ wall.add(new THREE.Mesh(shape,new THREE.MeshBasicMaterial({color:'#ffd35c',transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false})))
+ // The line on the ground is drawn over the buildings, so that it also shows from above
+ const flat=[],half=6
+ ring.slice(1).forEach(([c,d],i)=>{
+  const [a,b]=ring[i],l=Math.hypot(c-a,d-b)||1,u=(c-a)/l*half,v=(d-b)/l*half
+  flat.push(a-u-v,2,b-v+u,c+u-v,2,d+v+u,c+u+v,2,d+v-u,a-u-v,2,b-v+u,c+u+v,2,d+v-u,a-u+v,2,b-v-u)
+ })
+ const line=new THREE.BufferGeometry()
+ line.setAttribute('position',new THREE.Float32BufferAttribute(flat,3))
+ const mark=new THREE.Mesh(line,new THREE.MeshBasicMaterial({color:'#ffd35c',side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,opacity:.9}))
+ mark.renderOrder=5
+ wall.add(mark)
+ scene.add(wall)
+ return wall
+}
+function markSpot(key){
+ if(spot===key)return
+ spot=key
+ if(key)spotWalls[key]??=spotWall(key)
+ for(const k in spotWalls)spotWalls[k].visible=k===key
+ document.querySelector('header b').textContent=key?spots[key][1]+' · 建築模型':areas[area].title
+ for(const b of document.querySelectorAll('[data-area]'))b.setAttribute('aria-pressed',String(!key&&b.dataset.area===area))
+ for(const b of document.querySelectorAll('[data-spot]'))b.setAttribute('aria-pressed',String(b.dataset.spot===key))
+ fillMenu()
+ areaChanged()
+}
 function openSpot(key){
- const [home,x,z,reach]=spots[key]
+ const [home]=spots[key]
  if(!brought(home))return fetchFirst(home,()=>openSpot(key))
  openArea(home)
- const ratio=innerWidth/innerHeight,far=ratio<.85?reach*1.25:reach
- controls.target.set(x,0,z)
- camera.position.set(x-far*.55,far*.6,z+far*.45)
- controls.update()
+ markSpot(key)
+ overview()
  render()
 }
 for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>openSpot(b.dataset.spot)
@@ -1013,6 +1074,11 @@ function render(){
   camera.updateProjectionMatrix()
  }
  fitMetro(distance)
+ // Gone well outside the development zone: back to the whole district
+ if(spot&&!network){
+  const [,,x,z]=spots[spot]
+  if(Math.hypot(controls.target.x-x,controls.target.z-z)>1300)markSpot('')
+ }
  renderer.render(scene,camera)
  document.querySelector('#compass').style.transform='rotate('+controls.getAzimuthalAngle()+'rad)'
  const used=[]
@@ -1034,6 +1100,7 @@ function render(){
  // The network shows its lines first, then the main stations and, from nearer, all of them
  const transit=network?[...metroPins.filter(p=>p.tag&&!p.area),...metroPins.filter(p=>p.main),...metroPins.filter(p=>p.place&&distance>5000),...metroPins.filter(p=>p.stop&&!p.main&&distance<16000)]:selected<0&&!sunMode?metroPins.filter(p=>p.area&&shows(p.area)&&(p.tag?p.area===area&&distance>500:distance<5500||p.main)):[]
  const visible=network?transit:useMode?zoneRegions.filter(shows).flatMap(region=>zoneSpots[region]??=makeSpots(region)).filter(item=>!useFilter||item.use===useFilter):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
+ if(spot&&!network&&!landMode)visible.splice(0,visible.length,...visible.filter(item=>item.tag||item===labels[selected]||inSpot(item.center.x,item.center.z)))
  if(!network&&!landMode&&!pickExtra)visible.push(...districtTags())
  if(schoolTags().length){
   // Schools first; projects are only named from near
@@ -1095,6 +1162,7 @@ resize()
 
 function openView(){
  const view=location.hash.slice(1)
+ if(spots[view])return openSpot(view)
  if(view==='huwei'||view==='jiufen'||view==='zhengzi'||view==='anping'||view==='east'||view==='west'||view==='north'||view==='south'||view==='coast'||view==='annan'||view==='yongkang'||view==='rende'||view==='gueiren'||view==='shanhua'||view==='xinhua'||view==='xinshi'||view==='anding'||view==='madou'||view==='jiali'||view==='xinying'||view==='guanmiao'||view==='xigang'||view==='qigu'||view==='yanshui'||view==='liuying'||view==='xuejia'||view==='xiaying'||view==='baihe'||view==='houbi'||view==='jiangjun'||view==='yujing'||view==='barclay')openArea(view==='barclay'?'east':view==='zhengzi'?'north':view==='anping'?'coast':view==='jiufen'?'annan':view)
  if(view==='use')showUses(true)
  else if(view==='facilities')showFacilities(true)
