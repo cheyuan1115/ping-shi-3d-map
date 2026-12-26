@@ -3,7 +3,7 @@
 {
  const foundPins=[]
  searchPins=()=>foundPins
- const addressVersion='b393985846'
+ const addressVersion='2aabcb2122'
  const $=q=>document.querySelector(q)
  const button=$('#find'),panel=$('#findPanel'),input=panel.querySelector('input'),list=panel.querySelector('ul'),hint=panel.querySelector('small')
  const cell=text=>String(text).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';')

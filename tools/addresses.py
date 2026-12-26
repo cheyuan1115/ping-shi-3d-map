@@ -9,9 +9,10 @@ import collections, csv, glob, gzip, json, math, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DISTRICTS = {'6703200': 'east', '6703700': 'west', '6703400': 'north', '6703300': 'south', '6703600': 'coast', '6703500': 'annan', '6703100': 'yongkang',
              '6702700': 'rende', '6702800': 'gueiren', '6701900': 'shanhua', '6701800': 'xinhua', '6702000': 'xinshi', '6702100': 'anding', '6700700': 'madou',
-             '6701200': 'jiali', '6700100': 'xinying', '6703000': 'guanmiao', '6701400': 'xigang', '6701500': 'qigu', '6700200': 'yanshui', '6700400': 'liuying',
+             '6701200': 'jiali', '6700100': 'xinying', '6702900': 'guanmiao', '6701400': 'xigang', '6701500': 'qigu', '6700200': 'yanshui', '6700400': 'liuying',
              '6701300': 'xuejia', '6700800': 'xiaying', '6700300': 'baihe', '6700500': 'houbi', '6701600': 'jiangjun', '6702300': 'yujing'}
-WIDE = str.maketrans('０１２３４５６７８９－', '0123456789-')
+# The file puts characters it could not print in brackets, as in (那)拔林
+WIDE = str.maketrans('０１２３４５６７８９－', '0123456789-', '()（）')
 PART = 45000
 
 

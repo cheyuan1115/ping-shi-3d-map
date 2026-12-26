@@ -16,6 +16,12 @@ const all=new Function(page+'\n;'+later.map(k=>read(k+'.js')).join('\n;')+'\n;'+
  `;return {projects,zones,blockNames,areaStart,uses,houses,sales,setAside,transfers,registered,blockSales,pastSales,pastBlocks,rankThrough,salesThrough,
  facilities:{${later.map(k=>k+':'+k+'Facilities').join(',')}},fringe:{${fringed.map(k=>k+':'+k+'Fringe').join(',')}}}`)()
 const starts=Object.entries(all.areaStart)
+// The updater files the sales of a block by its number, so its ranges have to be those of the map: once they were one off, sales stood in the wrong block
+const ranges=[...read('tools/update_prices.py').match(/OUTER_BLOCKS = \{(.*?)\}/s)[1].matchAll(/\((\d+), (\d+)\)/g)].map(m=>m.slice(1).map(Number)),outer=starts.slice(-ranges.length)
+ranges.forEach(([from,to],k)=>{
+ const [name,{blocks}]=outer[k],next=outer[k+1]?outer[k+1][1].blocks:all.blockNames.length
+ if(from!==blocks||to!==next-1)throw new Error('Blocks of '+name+' are '+blocks+' to '+(next-1)+', tools/update_prices.py says '+from+' to '+to)
+})
 const packOf=kind=>i=>{
  const region=starts.reduce((found,[name,s])=>i>=s[kind]?name:found,'pingshi')
  return inside[region]||region
