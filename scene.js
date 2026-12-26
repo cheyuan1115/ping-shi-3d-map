@@ -965,6 +965,8 @@ showLegend()
 let districtTags=()=>[]
 // School names and when they are shown (schoolview.js)
 const schoolPins=[]
+// Filled by find.js: the address that was searched
+let searchPins=()=>[]
 let schoolTags=()=>[]
 const districtPins=[]
 function render(){
@@ -1005,6 +1007,7 @@ function render(){
   visible.length=0
   visible.push(...schoolTags(),...others,...districtTags())
  }
+ visible.unshift(...searchPins())
  visible.forEach(item=>{
   const {center,group}=item
   const p=center.clone().project(camera)
@@ -1034,7 +1037,7 @@ function render(){
   label.style.left=x+'px'
   label.style.top=y+'px'
  })
- for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels,districtPins,schoolPins])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
+ for(const list of [labels,stations,metroPins,landLabels,useLabels,amenityLabels,districtPins,schoolPins,searchPins()])for(const {label} of list)if(!label.hidden&&!shown.has(label))label.hidden=true
 }
 function resize(){
  textWidth.clear()

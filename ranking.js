@@ -1,5 +1,7 @@
 // Ranking of all Tainan: every community in one list, and the districts side by side.
 // Data: rank.js (tools/rank.py) for presales everywhere, summary.js (tools/pack.cjs) for the communities on the map. A new area joins by its entry in "inside".
+// For the search: names in the ranking that are not projects on the map, or that the map calls otherwise (on)
+const moreNames=[]
 {
  // Highest or median, for every table of this page
  let mode=0
@@ -46,6 +48,11 @@
   items.push({name:t[0],d,house:!!t[5],i:-1,row:t,by:[{price:t[3],most:t[8],total:t[4],dear:t[14],count:t[7]},{price:t[9],most:t[12],total:t[10],dear:t[15],count:t[11]}]})
  }
  const round=v=>total(Math.round(v)),columnsOf=m=>[[modes[m]+'單價',m?'price':'most',unit],[modes[m]+'總價',m?'total':'dear',round],['筆數','count',total]]
+ for(const x of items)if(x.i<0)moreNames.push({name:x.name,district:x.d,house:x.house,show:()=>showProject(x)})
+ for(const [d,{top}] of Object.entries(ranking))for(const t of top){
+  const on=t[13].find(n=>projectAt.has(n))
+  if(on)moreNames.push({name:t[0],district:d,house:!!t[5],on})
+ }
  // Names are often typed with a character that sounds the same
  const plain=t=>t.toLowerCase().replace(/[\s・·.]/g,'').replace(/[盤盘]/g,'磐').replace(/[雲云]/g,'耘').replace(/寶/g,'寳').replace(/台/g,'臺')
  // One ranking table: all of Tainan, or one district when given
