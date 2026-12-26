@@ -82,8 +82,9 @@
   if(why)acts.insertAdjacentHTML('afterend','<p class="noreport" style="margin:4px 0"><small>'+why+'，不提供開價報告</small></p>')
   keepAddress(top.dataset.name)
   const firm=builders[top.dataset.name]
-  if(firm)sheets[1].insertAdjacentHTML('afterbegin','<p class="builder"><b class="lotname">起造人</b> '+firm.map(plain).join('、')+'<br><small>預售備查時登記的公司，多半就是建商；也可能是關係企業或合建的一方，和廣告上的品牌不一定相同。來源：<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/176351">內政部預售屋備查資料</a></small></p>')
+  sheets[1].insertAdjacentHTML('afterbegin',!firm?'<p class="builder"><b class="lotname">建商</b> 官方資料沒有<br><small>內政部只公開 2021 年 7 月以後申報的預售案；下面的說明若有寫建商，是另外查到的。</small></p>':'<p class="builder"><b class="lotname">建商</b> '+firm.map(plain).join('、')+'<br><small>這是預售備查時登記的起造人，多半就是建商；也可能是關係企業或合建的一方，和廣告上的品牌不一定相同。來源：<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/176351">內政部預售屋備查資料</a></small></p>')
   if(!sheets[0].childElementCount)sheets[0].innerHTML='<p>還沒有成交登錄。</p>'
+  if(firm)sheets[0].insertAdjacentHTML('afterbegin','<p class="maker" style="margin:0"><b class="lotname">建商</b> '+firm.map(plain).join('、')+'</p>')
   const at=projectAt.get(top.dataset.name),sale=sheets[0].querySelector(':scope>.forsale')
   const school=sheets[2].querySelector(':scope>.schoolLine'),near=storeLine(...middleOf(at))+stationsNear(at)
   school?school.insertAdjacentHTML('afterend',near):sheets[2].insertAdjacentHTML('afterbegin',near)
