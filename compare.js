@@ -1,6 +1,6 @@
 // Two to four communities side by side. Every figure is worked out as in the cards and the report: sales of the last two years,
 // size and price per ping without parking, totals with it. A link with ?vs=<name>|<name> opens the same table.
-{
+(()=>{
  const $=q=>document.querySelector(q),button=$('#compare'),box=$('#comparePanel'),body=$('#compareBody'),input=box.querySelector('input'),hints=box.querySelector('ul')
  const plain=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),most=4,none='<span class="none">－</span>'
  const months=m=>Math.floor(m/100)*12+m%100,now=()=>{
@@ -45,7 +45,7 @@
  async function gather(name){
   const i=projectAt.get(name),[,done,ready,es,js]=finder.rows[i],points=projects[i][4].map(p=>[p[1],p[2]]),center=[0,1].map(k=>points.reduce((s,p)=>s+p[k],0)/points.length)
   const house=houses.has(name),late=(sales[name]||[]).filter(r=>r[5]&&now()-months(r[2])<24),clear=late.filter(r=>r[10]!==2),last=late.reduce((a,r)=>!a||r[2]>=a[2]?r:a,null)
-  const [places,soil]=await Promise.all([placesAround(...center),soilAt(points).catch(()=>null)]),stops=stationsOf(i)
+  const places=await placesAround(...center),stops=stationsOf(i)
   const h=homes[name],reg=registry[name]||[],floors=Math.max(...projects[i][4].map(p=>p[6])),share=facts[name]?.[0],lot=[...facts[name]?.[1]||[]].sort((a,b)=>b[1]-a[1])[0]
   const age=done&&ready?Math.floor((now()-months(done))/12):-1,state=due(i)[1].replace(/（.*$/,'')
   const near=kind=>{
@@ -65,12 +65,11 @@
    車位:lot?whole(lot[2])+' 萬<small>'+plain(lot[0])+'，'+(lot[5]?'近 3 年 ':'2021 年起 ')+lot[1]+' 筆</small>':none,
    國小:schools(es,finder.elementary),國中:schools(js,finder.junior),
    便利商店:near('便利商店'),全聯:near('全聯'),市場:near('市場'),公園:near('公園'),急診醫院:near('急診醫院'),
-   捷運:stops.length?plain(stops[0][0])+'<small>約 '+Math.round(stops[0][1]/10)*10+' 公尺</small>':'<small>1.5 公里內沒有規劃的站</small>',
-   土壤液化:soil?.length?soil.map(plain).join('、'):none
+   捷運:stops.length?plain(stops[0][0])+'<small>約 '+Math.round(stops[0][1]/10)*10+' 公尺</small>':'<small>1.5 公里內沒有規劃的站</small>'
   }}
  }
  const groups=[['近兩年成交',{坪數:'中位數，不含車位',單價:'中位數，萬／坪',總價:'中位數，萬，含車位',近兩年成交:'',最近一筆:''}],['社區',{類型:'',行政區:'',屋齡:'',戶數:'',樓層:'',產權:'',公設比:'',車位:'每位中位數'}],
-  ['學區（116 學年度，推算）',{國小:'',國中:''}],['周邊（直線距離）',{便利商店:'最近一家',全聯:'最近一家',市場:'',公園:'',急診醫院:'',捷運:'規劃中，未通車',土壤液化:'區域性評估'}]]
+  ['學區（116 學年度，推算）',{國小:'',國中:''}],['周邊（直線距離）',{便利商店:'最近一家',全聯:'最近一家',市場:'',公園:'',急診醫院:'',捷運:'規劃中，未通車'}]]
  async function collect(names){
   const keys=[...new Set(names.map(n=>projectArea(projectAt.get(n))))]
   await Promise.all([addScript(finderFile),...keys.map(bring)])
@@ -156,4 +155,4 @@
   setTimeout(open)
  }
  refresh()
-}
+})()

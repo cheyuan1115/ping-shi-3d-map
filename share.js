@@ -1,5 +1,5 @@
 // A link that opens one community: ?p=<name>. The address of the page follows the open card, so copying it works too
-{
+(()=>{
  const plain=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';')
  const linkTo=values=>{
   const url=new URL(location.href)
@@ -54,4 +54,4 @@
    openDetails()
   })
  }
-}
+})()

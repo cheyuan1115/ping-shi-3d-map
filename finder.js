@@ -1,7 +1,7 @@
 // Communities by condition: price, size, rooms, age, district and school. Price, size and rooms have to fit one and the same sale of the last two years.
 // Data: sales/finder.js (tools/pack.cjs), fetched when the panel is first opened. Row of a community: [district, completed as year and month,
 // 1 when completed, elementary schools, junior high schools, 1 when only the right to use the land is sold, sales: size, price per ping, total, rooms …]
-{
+(()=>{
  const $=q=>document.querySelector(q),button=$('#finder'),panel=$('#finderPanel'),form=panel.querySelector('form'),result=$('#finderResult')
  const plain=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';'),first=20
  let asked=null,shown=first,found=[]
@@ -117,4 +117,4 @@
  globalThis.findCommunities=v=>load().then(()=>search(v))
  const wanted=new URLSearchParams(location.search).get('find')
  if(wanted)setTimeout(()=>open(wanted))
-}
+})()

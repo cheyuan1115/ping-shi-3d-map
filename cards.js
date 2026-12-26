@@ -1,5 +1,5 @@
 // Cards of communities: the four figures people ask for first, then three pages. The building of the open card is coloured.
-{
+(()=>{
  const plain=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';')
  const monthsOf=m=>Math.floor(m/100)*12+m%100
  const through=()=>{
@@ -33,7 +33,7 @@
  const pages=['成交','社區','周邊']
  let open=0
  const pageOf=(part,last)=>{
-  if(part.matches('.schoolLine,.soilLine'))return 2
+  if(part.matches('.schoolLine'))return 2
   if(part.matches('.facts')||part.querySelector('.tenure'))return 1
   const word=part.querySelector('.lotname')?.textContent,head=part.matches('table')&&part.querySelector('th:nth-child(2)')?.textContent
   if(word==='戶數'||head==='長 × 寬')return 1
@@ -233,4 +233,4 @@
  }
  // After everything that adds to the card in the same step
  new MutationObserver(()=>queueMicrotask(update)).observe(details,{childList:true,attributes:true,attributeFilter:['hidden']})
-}
+})()
