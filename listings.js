@@ -1,7 +1,7 @@
-// Link from a named building to the homes now for sale on 591. Only a link: no price, photo or text is copied from there.
-// Trial in the Anping District. Value: district number in 591's own search address.
+// Links from a named building to the homes now for sale on housing platforms. Only links: no price, photo or text is copied from there.
+// Trial in the Anping District. Values: the district in the search address of 591 and of Yungching.
 {
- const districts={coast:210}
+ const districts={coast:[210,'安平區']}
  // Registered names carry endings that sellers leave out
  const shorter={'海閱大樓':'海閱'}
  const wordOf=name=>{
@@ -12,8 +12,14 @@
  const linkOf=i=>{
   const name=projects[i][0],section=districts[projectArea(i)],year=due(i)[0]
   if(!section||skip.test(name)||onlyRent(name)||!finished.has(name)&&!(year&&year<=new Date().getFullYear()))return ''
-  const url='https://sale.591.com.tw/?keywords='+encodeURIComponent(wordOf(name))+'&regionid=15&section='+section+'&firstRow=0&shType=list'
-  return '<p class="forsale"><a target="_blank" rel="noopener" href="'+url+'">到 591 看待售物件 ↗</a><small>以「'+wordOf(name)+'」搜尋，可能混入同名或鄰近社區，也可能沒有物件。那裡是開價，不是成交價。</small></p>'
+  const word=wordOf(name),q=encodeURIComponent(word),[number,district]=section
+  const sites=[
+   ['591','https://sale.591.com.tw/?keywords='+q+'&regionid=15&section='+number+'&firstRow=0&shType=list'],
+   ['永慶','https://buy.yungching.com.tw/list/'+encodeURIComponent('台南市-'+district)+'_c/'+q+'_kw'],
+   ['樂屋網','https://www.rakuya.com.tw/sell/result?city=14&search=community&landmark='+q],
+   ['信義','https://www.sinyi.com.tw/buy/list/'+q+'-keyword/Tainan-city']
+  ]
+  return '<p class="forsale"><b class="lotname">看待售物件</b><span>'+sites.map(([site,url])=>'<a target="_blank" rel="noopener" href="'+url+'">'+site+' ↗</a>').join('')+'</span><small>以「'+word+'」搜尋，可能混入同名或鄰近社區，也可能沒有物件；樂屋網和信義會找全台南。那裡是開價，不是成交價。</small></p>'
  }
  const number=new Map(projects.map((p,i)=>[p[0],i]))
  const homesBefore=homeLine
