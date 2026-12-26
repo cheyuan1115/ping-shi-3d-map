@@ -695,9 +695,9 @@ function overview(top=false){
   return
  }
  controls.target.set(0,22,30)
- top=top||ratio<.85
- const distance=top?Math.max(1460,775/ratio):Math.max(950,1390/ratio)
- camera.position.set(top?0:-distance*.89,top?distance:distance*.44,top?31:30+distance*.14)
+ // The opening view: 45 degrees down, from the south-west corner, on phones as well
+ const distance=top?Math.max(1460,775/ratio):Math.max(1100,960/ratio)
+ camera.position.set(top?0:-distance*.5,top?distance:22+distance*.707,top?31:30+distance*.5)
  controls.maxDistance=Math.max(distance*1.5,2450)
  controls.update()
 }
