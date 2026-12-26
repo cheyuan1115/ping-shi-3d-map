@@ -49,7 +49,7 @@ const split=(table,where)=>{
 // The city's list of management committees: name, buildings, floors above and below ground, occupancy permit, founded
 const registry=JSON.parse(read('data/registry.json'))
 const byName=t=>split(t,n=>place.get(n)),byBlock=t=>split(t,b=>blockPack(Number(b)))
-const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),facts:byName(all.facts),registry:byName(registry.rows),blockSales:byBlock(all.blockSales)}
+const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),facts:byName(all.facts),registry:byName(registry.rows),builders:byName(JSON.parse(read('data/builders.json')).rows),blockSales:byBlock(all.blockSales)}
 const past={pastSales:byName(all.pastSales),pastBlocks:byBlock(all.pastBlocks)}
 const lines=t=>'{\n'+Object.entries(t).map(([k,v])=>' '+json(k)+':'+json(v)).join(',\n')+'\n}'
 const parts=(set,k)=>'{'+Object.entries(set).map(([name,t])=>name+':'+lines(t[k])).join(',\n')+'}'
@@ -62,7 +62,7 @@ for(const k of packs){
 // 1 when only the last three years count], [sales that name a management organisation, sales that say either].
 // blockSales: completed homes sold in each block since 2021: address, type, year and month, price per ping, floor area, land (ping), total, year built, reason.
 const salesThrough=${json(all.salesThrough)}
-const sales={},setAside={},transfers={},registered={},blockSales={},facts={},registry={}
+const sales={},setAside={},transfers={},registered={},blockSales={},facts={},registry={},builders={}
 function takeSales(part){
  Object.assign(sales,part.sales)
  Object.assign(setAside,part.setAside)
@@ -70,6 +70,7 @@ function takeSales(part){
  Object.assign(registered,part.registered)
  Object.assign(facts,part.facts)
  Object.assign(registry,part.registry)
+ Object.assign(builders,part.builders)
  Object.assign(blockSales,part.blockSales)
 }
 `:''

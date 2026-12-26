@@ -60,6 +60,7 @@
    最近一筆:last?Math.floor(last[2]/100)+'/'+last[2]%100+'<small>'+(last[10]===2?'車位無法扣除':one(last[4])+' 坪，'+(last[10]===1?'約 ':'')+one(last[3])+' 萬／坪')+'，總價 '+whole(last[5])+' 萬</small>':none,
    屋齡:(age>=0?'<b>'+(age<1?'未滿 1':age)+' 年</b>':done?'未完工':'<b>不明</b>')+'<small>'+plain(state)+'</small>',
    戶數:h?h[0].toLocaleString()+' 戶'+(h[1]?'<small>店面 '+h[1]+' 間</small>':''):none,
+   起造人:builders[name]?builders[name].map(plain).join('、'):none,
    樓層:reg.length===1&&reg[0][2]?'地上 '+reg[0][2]+' 層'+(reg[0][3]?'<small>地下 '+reg[0][3]+' 層</small>':''):'地上 '+floors+' 層',
    產權:plain(tenure[name]?.[0]||'待確認'),公設比:share?'約 '+one(share[0])+'%<small>'+share[1]+' 筆成交'+(share[1]>1?'的中位數':'')+'</small>':none,
    車位:lot?whole(lot[2])+' 萬<small>'+plain(lot[0])+'，'+(lot[5]?'近 3 年 ':'2021 年起 ')+lot[1]+' 筆</small>':none,
@@ -68,7 +69,7 @@
    捷運:stops.length?plain(stops[0][0])+'<small>約 '+Math.round(stops[0][1]/10)*10+' 公尺</small>':'<small>1.5 公里內沒有規劃的站</small>'
   }}
  }
- const groups=[['近兩年成交',{坪數:'中位數，不含車位',單價:'中位數，萬／坪',總價:'中位數，萬，含車位',近兩年成交:'',最近一筆:''}],['社區',{類型:'',行政區:'',屋齡:'',戶數:'',樓層:'',產權:'',公設比:'',車位:'每位中位數'}],
+ const groups=[['近兩年成交',{坪數:'中位數，不含車位',單價:'中位數，萬／坪',總價:'中位數，萬，含車位',近兩年成交:'',最近一筆:''}],['社區',{類型:'',行政區:'',屋齡:'',戶數:'',起造人:'預售備查登記',樓層:'',產權:'',公設比:'',車位:'每位中位數'}],
   ['學區（116 學年度，推算）',{國小:'',國中:''}],['周邊（直線距離）',{便利商店:'最近一家',全聯:'最近一家',市場:'',公園:'',急診醫院:'',捷運:'規劃中，未通車'}]]
  async function collect(names){
   const keys=[...new Set(names.map(n=>projectArea(projectAt.get(n))))]

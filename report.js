@@ -11,6 +11,11 @@
   const i=projectAt.get(name)
   return i!==undefined&&!houses.has(name)&&projects[i][4].length&&done(i)&&(sales[name]||[]).length>0
  }
+ // Why a card has no report button
+ window.noReport=name=>{
+  const i=projectAt.get(name)
+  return i===undefined||able(name)?'':houses.has(name)?'透天社區':!done(i)?'還沒完工':'還沒有成交登錄'
+ }
  const cards=homeLine
  homeLine=name=>(able(name)?'<p><button class="report" data-name="'+esc(name)+'">開價報告</button></p>':'')+cards(name)
  // Months since year 0 and the start of the last two years
@@ -240,7 +245,7 @@ fieldset{border:1px solid #b9c6d0;margin:0;padding:7px 11px 9px;display:grid;gri
 table{width:100%;border-collapse:collapse}th,td{padding:2.5px 6px;border-bottom:1px solid #d5dde3;text-align:right}th{font-size:12px;color:#445563;line-height:1.35}th:first-child,td:first-child,.l{text-align:left}td.k{font-weight:700}tr,li,.sign,.part{break-inside:avoid}svg{width:100%;display:block}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:4mm 9mm}dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px}dt{color:#445563}dd{margin:0}ul{margin:0;padding-left:19px}li{margin:2px 0}.sign{border-top:1px solid #8fa1af;padding-top:7px;display:flex;justify-content:space-between;gap:8px}.sign input{width:120px;text-align:left}
 #save{position:fixed;right:18px;bottom:18px;font:inherit;font-weight:700;padding:10px 18px;border:0;background:#12344f;color:#fff;cursor:pointer}
-@media print{body{background:#fff;font-size:13px;line-height:1.42}.sheet{width:auto;margin:0;padding:0;gap:3mm}.sheet+.sheet{break-before:page}#save{display:none}input{border:0;background:none;padding:0}}
+@media print{body{background:#fff;font-size:13px;line-height:1.38}.sheet{width:auto;margin:0;padding:0;gap:2.4mm}.sheet+.sheet{break-before:page}#save{display:none}input{border:0;background:none;padding:0}}
 @media screen and (max-width:800px){.sheet{width:100%;margin:0 0 12px;padding:16px}.lead,.two{grid-template-columns:minmax(0,1fr)}.price,fieldset{grid-template-columns:1fr}.sign{flex-wrap:wrap}.top{display:block}.top .dim{text-align:left}.wide{overflow-x:auto}}</style></head><body>
 <section class="sheet"><div class="top"><div><small>開價參考報告</small><h1>${esc(name)}</h1><p>${esc(areas[projectArea(i)].title.split(" ")[0])}</p></div><p class="dim">成交登記至 ${salesThrough}<br>製作日 ${stamp}</p></div>
 <div class="lead"><div>${picture?'<img alt="位置圖" src="'+picture+'"><small>橘色為本社區，外型為示意。底圖 © OpenStreetMap contributors。</small>':''}</div><div>${priced?`<fieldset><legend>這一戶的條件（可修改）</legend><label>坪數（不含車位）<input id="area" type="number" step="0.1" value="${one(mid(last.map(r=>r[4])))}"></label><label>車位數<input id="lots" type="number" min="0" value="${lot?spaces:0}"></label><label>每個車位（萬）<input id="lot" type="number" value="${lot?lot[2]:0}"></label><label>議價空間（%）<input id="room" type="number" step="0.5" value="5"></label></fieldset>
@@ -253,11 +258,11 @@ ${rows.length>2?`<div class="part"><h2>歷年每坪單價</h2>${chart(rows)}<sma
    return '<tr><td>'+y+'</td><td>'+v.length+'</td><td class="k">'+one(mid(v))+'</td><td>'+one(Math.min(...v))+' 至 '+one(Math.max(...v))+'</td></tr>'
   }).join('')}</tbody></table>${late.length&&before.length?'<p style="margin-top:6px">近兩年 '+late.length+' 筆的中位數是 '+one(mid(late))+' 萬，再前兩年 '+before.length+' 筆是 '+one(mid(before))+' 萬。'+(Math.min(late.length,before.length)<10?'筆數少，成交的樓層與坪數也不同，不能據此斷定漲跌。':'')+'</p>':''}</div>`:''}
 <div><h2>附近個案</h2>${near.length?`<div class="wide"><table><thead><tr><th>個案</th><th>直線距離</th><th class="l">狀態</th><th>近兩年筆數</th><th>單價中位數 萬／坪</th></tr></thead><tbody>${near.map(n=>'<tr><td>'+esc(n.name)+'</td><td>約 '+n.far+' 公尺</td><td class="l">'+esc(n.state)+'</td><td>'+n.count+'</td><td class="k">'+one(n.price)+'</td></tr>').join('')}</tbody></table></div><small>800 公尺內、近兩年至少 3 筆可比較成交的大樓，單價已扣除車位。屋齡、坪數不同，只能看相對位置。${pre.length?'未完工的是預售價，不等於成屋價。':''}${land.length?'產權不同的未列入：'+esc(land.join('、'))+'。':''}</small>`:'<p>800 公尺內沒有近兩年至少 3 筆可比較成交的大樓。</p>'}</div>
-<div class="two"><div class="part"><h2>社區資料</h2><dl>${line('完工',esc(due(i)[1].replace(/已完工.*$/,'').trim()))}${line('戶數',h?wan(h[0])+' 戶'+(h[1]?'，店面 '+h[1]+' 間':''):'')}${line('樓層',reg.length===1&&reg[0][2]?'地上 '+reg[0][2]+' 層'+(reg[0][3]?'、地下 '+reg[0][3]+' 層':''):'地上 '+floors+' 層')}${line('產權',esc(tenure[name]?.[0]))}${line('公設比',share?'約 '+one(share[0])+'%（'+share[1]+' 筆'+(share[1]>1?'中位數':'')+'）':'')}${line('車位',kinds.map(k=>k[0]+'，每位 '+k[2]+' 萬（'+(k[5]?'近 3 年 ':'2021 年起 ')+k[1]+' 筆）').join('<br>'))}${line('管理組織',reg.length?reg[0][5]+' 核准成立'+(reg.length>1?'，共 '+reg.length+' 筆登記':''):'')}${line('使用執照',reg.length===1?esc(reg[0][4]):'')}</dl></div>
+<div class="two"><div class="part"><h2>社區資料</h2><dl>${line('完工',esc(due(i)[1].replace(/已完工.*$/,'').trim()))}${line('戶數',h?wan(h[0])+' 戶'+(h[1]?'，店面 '+h[1]+' 間':''):'')}${line('起造人',esc((builders[name]||[]).join('、')))}${line('樓層',reg.length===1&&reg[0][2]?'地上 '+reg[0][2]+' 層'+(reg[0][3]?'、地下 '+reg[0][3]+' 層':''):'地上 '+floors+' 層')}${line('產權',esc(tenure[name]?.[0]))}${line('公設比',share?'約 '+one(share[0])+'%（'+share[1]+' 筆'+(share[1]>1?'中位數':'')+'）':'')}${line('車位',kinds.map(k=>k[0]+'，每位 '+k[2]+' 萬（'+(k[5]?'近 3 年 ':'2021 年起 ')+k[1]+' 筆）').join('<br>'))}${line('管理組織',reg.length?reg[0][5]+' 核准成立'+(reg.length>1?'，共 '+reg.length+' 筆登記':''):'')}${line('使用執照',reg.length===1?esc(reg[0][4]):'')}</dl></div>
 <div class="part"><h2>周邊條件</h2><dl>${school.map(t=>line(t.slice(0,2),esc(t.slice(2).trim())+'（116 學年度學區）')).join('')}${stops.map(([t,far])=>line('捷運',esc(t.replace(/站$/,''))+'站（規劃中），直線約 '+far+' 公尺')).join('')}${places.filter(([kind,s],k,all)=>s&&all.findIndex(p=>p[0]===kind)===k).map(([kind,s,remark])=>line(kind==='其他超市賣場'?'超市賣場':kind,esc(kind==='全聯'?s.name.replace(/^全聯(台南)?(?=.{2})/,''):s.name)+(kind==='急診醫院'?'（'+remark+'）':'')+(s.far<10?'，旁邊':'，約 '+storeDistance(s.far)))).join('')}</dl></div></div>
 <div class="part"><h2>屋主可能會問</h2><ul>${about?'<li><b>「登記的單價和這裡不一樣？」</b> 有些成交沒有把車位分開登記，車位面積也算進去，單價通常會被攤低。扣掉車位後才能互相比較。</li>':''}${pre.some(n=>rows.length&&n.price>mid(late.length?late:rows.map(r=>r[3])))?'<li><b>「附近預售比較貴，我能不能比照？」</b> 預售是未來新屋，付款方式和屋齡都不同，買方通常會拿本社區的成交來比。</li>':''}<li><b>「這些數字準嗎？」</b> ${priced?'參考的是最近 '+units.length+' 筆成交，'+(units.length<8?'樣本不多，':'')+'單一成交就可能影響結果，請以區間為主，開價參考只是推算的起點。':'近兩年成交太少，所以不給開價數字，只整理可查證的資料。'}</li></ul></div>
 <div class="part"><h2>怎麼算的</h2><ul>${priced?'<li>成交參考區間：近兩年最新 '+units.length+' 筆的扣車位單價'+(units.length>4?'，去掉最高與最低各一筆':'')+'，乘以坪數再加車位。</li><li>開價參考：中位單價乘以坪數，加車位，再加上議價空間。</li>':''}<li>不含特殊關係交易與一樓店面${aside?'（本社區 '+aside+' 筆）':''}。</li></ul></div>
-<p class="dim">資料來源：內政部實價登錄、臺南市公寓大廈管理組織清冊（2026 年 5 月版）、市府學區公告、財政部稅籍與經濟部分公司登記、健保署、市府市場與公園清冊。周邊距離為直線。本報告是公開資料整理，不是不動產估價報告書。</p></section><button id="save" onclick="print()">列印或存成 PDF</button>
+<p class="dim">資料來源：內政部實價登錄與預售屋備查、臺南市公寓大廈管理組織清冊（2026 年 5 月版）、市府學區公告、財政部稅籍與經濟部分公司登記、健保署、市府市場與公園清冊。周邊距離為直線。本報告是公開資料整理，不是不動產估價報告書。</p></section><button id="save" onclick="print()">列印或存成 PDF</button>
 <script>
 const $=q=>document.querySelector(q)
 function work(){

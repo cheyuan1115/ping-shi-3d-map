@@ -7,7 +7,7 @@
 // 1 when only the last three years count], [sales that name a management organisation, sales that say either].
 // blockSales: completed homes sold in each block since 2021: address, type, year and month, price per ping, floor area, land (ping), total, year built, reason.
 const salesThrough="2026/12/10"
-const sales={},setAside={},transfers={},registered={},blockSales={},facts={},registry={}
+const sales={},setAside={},transfers={},registered={},blockSales={},facts={},registry={},builders={}
 function takeSales(part){
  Object.assign(sales,part.sales)
  Object.assign(setAside,part.setAside)
@@ -15,6 +15,7 @@ function takeSales(part){
  Object.assign(registered,part.registered)
  Object.assign(facts,part.facts)
  Object.assign(registry,part.registry)
+ Object.assign(builders,part.builders)
  Object.assign(blockSales,part.blockSales)
 }
 takeSales({sales:{
@@ -133,6 +134,17 @@ registry:{
  "祥閤VII":[["祥閤Ⅶ",13,4,0,"112 南工使字第02462號","2025/02"]],
  "鄉景平實苑":[["鄉景平實苑社區",1,5,0,"112 南工使字第02587號","2025/05"]],
  "和宜世界巨星":[["世界巨星大樓",11,15,3,"113 南工使字第00271號","2024/09"]]
+},
+builders:{
+ "浩瀚無極":["浩瀚開發建設股份有限公司"],
+ "艾美新時代":["三地開發地產股份有限公司"],
+ "清景麟夢公園":["上維地產有限公司"],
+ "宗大虎隱":["宗大建設股份有限公司"],
+ "春福裕境":["新春建設股份有限公司"],
+ "永龍 VA6 巴哈":["永龍建設股份有限公司"],
+ "舜之璽":["品舜開發建設企業有限公司"],
+ "仰哲":["富利暘建設有限公司"],
+ "謙謙":["謙謙開發建築股份有限公司"]
 },
 blockSales:{
  "0":[["裕永一街61號","透天",202102,15.8,60,21.4,950,2002,""],["裕永一街105號","透天",202103,23.4,62.3,22,1460,2002,""],["裕永路28號","透天",202103,32.2,71.5,31.9,2300,2004,""],["裕永一街37號","透天",202210,46.1,85.9,37,3960,2022,""],["裕永路26號","透天",202303,31.9,60.5,26,1928,2004,""],["裕永路26號","透天",202306,36.3,60.5,26,2200,2004,""],["裕永一街47號","透天",202307,50.1,95.7,41,4800,2022,""],["裕永一街39號","透天",202308,46.6,83.2,35.7,3880,2022,""],["裕永一街51號","透天",202310,33.2,63.2,22.1,2100,2002,""],["裕永一街41號","透天",202403,46.6,83.2,35.7,3880,2022,""],["裕永一街97號","透天",202403,33.4,63.4,22.2,2120,2002,""],["裕永一街43號","透天",202403,46.6,83.2,35.7,3880,2022,""],["裕永一街51號","透天",202411,40.4,63.2,22.1,2550,2002,""],["裕永一街53號","透天",202504,30.4,63.2,22.2,1920,2002,""],["裕永一街107號","透天",202505,31.4,63,22.2,1980,2002,""]],
