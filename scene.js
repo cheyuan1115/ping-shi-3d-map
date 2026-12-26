@@ -1,8 +1,8 @@
 // The areas share one scene. Entries follow the order Ping-shi, Huweiliao, Jiufenzi, Zhengziliao, Anping, Barclay Park, rest of the East District, West Central District, North District, South District, Anping District;
 // areaStart holds where each begins. Barclay Park is shown as part of the East District, Zhengziliao as part of the North District, the Anping city hall area as part of the Anping District.
 const areas={
- pingshi:{title:'平實園區 · 建築模型',aim:[0,0],reach:620,far:1700,sun:830,wide:900,home:[0,22,30],use:[50,45,1290],tool:[60,20,1120]},
- huwei:{title:'虎尾寮重劃區 · 建築模型',aim:[740,1270],reach:930,far:2900,sun:1500,wide:1700,home:[740,0,1270],use:[740,1270,2350],tool:[740,1270,1900]},
+ pingshi:{title:'東區・平實園區 · 建築模型',aim:[0,0],reach:620,far:1700,sun:830,wide:900,home:[0,22,30],use:[50,45,1290],tool:[60,20,1120]},
+ huwei:{title:'東區・虎尾寮重劃區 · 建築模型',aim:[740,1270],reach:930,far:2900,sun:1500,wide:1700,home:[740,0,1270],use:[740,1270,2350],tool:[740,1270,1900]},
  east:{title:'東區 · 建築模型',aim:[-620,1650],reach:2850,far:9000,sun:4200,wide:3900,home:[-620,0,1650],use:[-620,1650,5200],tool:[-620,1650,4300]},
  west:{title:'中西區 · 建築模型',aim:[-4740,70],reach:3100,far:9000,sun:4200,wide:4920,home:[-4740,0,70],use:[-4740,70,4130],tool:[-4740,70,3490]},
  north:{title:'北區 · 建築模型',aim:[-3210,-1720],reach:3980,far:9000,sun:4200,wide:6320,home:[-3210,0,-1720],use:[-3210,-1720,4150],tool:[-3210,-1720,3510]},
@@ -481,7 +481,7 @@ const projectMeshes=[]
 const list=document.querySelector('select')
 const details=document.querySelector('article')
 const roof=solid(0xc5d5db)
-const groups=['平實園區','虎尾寮大樓與華廈','虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區','永康區大樓與華廈','永康區透天社區','仁德區大樓與華廈','仁德區透天社區','歸仁區大樓與華廈','歸仁區透天社區','善化區大樓與華廈','善化區透天社區','新化區大樓與華廈','新化區透天社區','新市區大樓與華廈','新市區透天社區','安定區大樓與華廈','安定區透天社區','麻豆區大樓與華廈','麻豆區透天社區','佳里區大樓與華廈','佳里區透天社區','新營區大樓與華廈','新營區透天社區','關廟區大樓與華廈','關廟區透天社區','西港區大樓與華廈','西港區透天社區','七股區大樓與華廈','七股區透天社區','鹽水區大樓與華廈','鹽水區透天社區','柳營區大樓與華廈','柳營區透天社區','學甲區大樓與華廈','學甲區透天社區','下營區大樓與華廈','下營區透天社區','白河區大樓與華廈','白河區透天社區','後壁區大樓與華廈','後壁區透天社區','將軍區大樓與華廈','將軍區透天社區','玉井區大樓與華廈','玉井區透天社區'].map(name=>{
+const groups=['東區・平實園區','東區・虎尾寮大樓與華廈','東區・虎尾寮透天社區','東區大樓與華廈','東區透天社區','中西區大樓與華廈','中西區透天社區','北區大樓與華廈','北區透天社區','南區大樓與華廈','南區透天社區','安平區大樓與華廈','安平區透天社區','安南區大樓與華廈','安南區透天社區','永康區大樓與華廈','永康區透天社區','仁德區大樓與華廈','仁德區透天社區','歸仁區大樓與華廈','歸仁區透天社區','善化區大樓與華廈','善化區透天社區','新化區大樓與華廈','新化區透天社區','新市區大樓與華廈','新市區透天社區','安定區大樓與華廈','安定區透天社區','麻豆區大樓與華廈','麻豆區透天社區','佳里區大樓與華廈','佳里區透天社區','新營區大樓與華廈','新營區透天社區','關廟區大樓與華廈','關廟區透天社區','西港區大樓與華廈','西港區透天社區','七股區大樓與華廈','七股區透天社區','鹽水區大樓與華廈','鹽水區透天社區','柳營區大樓與華廈','柳營區透天社區','學甲區大樓與華廈','學甲區透天社區','下營區大樓與華廈','下營區透天社區','白河區大樓與華廈','白河區透天社區','後壁區大樓與華廈','後壁區透天社區','將軍區大樓與華廈','將軍區透天社區','玉井區大樓與華廈','玉井區透天社區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  list.append(group)
@@ -689,7 +689,7 @@ for(const [name,items] of [['huwei',huweiFacilities],...Object.entries(placeFaci
  facilityAreas.push(...items.map(()=>name))
 }
 const facilityArea=i=>facilityAreas[i]
-const facilityGroups=['平實園區','虎尾寮','東區','中西區','北區','南區','安平區','安南區','永康區','仁德區','歸仁區','善化區','新化區','新市區','安定區','麻豆區','佳里區','新營區','關廟區','西港區','七股區','鹽水區','柳營區','學甲區','下營區','白河區','後壁區','將軍區','玉井區'].map(name=>{
+const facilityGroups=['東區・平實園區','東區・虎尾寮','東區','中西區','北區','南區','安平區','安南區','永康區','仁德區','歸仁區','善化區','新化區','新市區','安定區','麻豆區','佳里區','新營區','關廟區','西港區','七股區','鹽水區','柳營區','學甲區','下營區','白河區','後壁區','將軍區','玉井區'].map(name=>{
  const group=document.createElement('optgroup')
  group.label=name
  facilityList.append(group)
@@ -786,6 +786,19 @@ function openArea(next){
  switchLand(false)
 }
 for(const b of document.querySelectorAll('[data-area]'))b.onclick=()=>openArea(b.dataset.area)
+// Development zones drawn as part of their district: open the district and go near (x, z, distance)
+const spots={jiufen:['annan',-5607,-2962,1700],zhengzi:['north',-3583,-2374,1700]}
+function openSpot(key){
+ const [home,x,z,reach]=spots[key]
+ if(!brought(home))return fetchFirst(home,()=>openSpot(key))
+ openArea(home)
+ const ratio=innerWidth/innerHeight,far=ratio<.85?reach*1.25:reach
+ controls.target.set(x,0,z)
+ camera.position.set(x-far*.55,far*.6,z+far*.45)
+ controls.update()
+ render()
+}
+for(const b of document.querySelectorAll('[data-spot]'))b.onclick=()=>openSpot(b.dataset.spot)
 function switchLand(active){
  leaveSun()
  setFacilities(false)
