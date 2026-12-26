@@ -35,6 +35,14 @@ function table(rows){
  rows.map(r=>'<tr><td>'+month(r[1])+'</td><td>'+r[0]+'<br><small>'+r[2]+(r[7]?'，* '+r[7]:'')+(r[8]?'，位置取鄰近地號或門牌':'')+'</small></td><td>'+(r[4]||'－')+'<br>'+(r[5]||'－')+'</td><td>'+perPing(r[3])+'</td><td>'+wan(r[6])+'</td></tr>').join('')+'</table>'
 }
 const note='<small>內政部實價登錄，登記至 '+salesThrough+'，每月自動更新 3 次。土地單價是總價除以土地坪數，位置依市府宗地座標。* 不計入中位數：特殊關係、協議價購、公共設施用地、面積小於 3 坪。</small>'
+// Registered sales of one parcel. Section names repeat between districts, so only zones around the place count
+// title: a pattern, as the ministry writes the government's own characters as a number
+window.lotSales=(title,x,z)=>fetchPlots().then(()=>{
+ const near=i=>Math.hypot(zones[i][4][0][0]-x,zones[i][4][0][1]-z)<2500,rows=[]
+ for(const from of [plotSales,pastPlots])for(const [i,all] of Object.entries(from))if(all.some(r=>title.test(r[0]))&&near(i))rows.push(...all.filter(r=>title.test(r[0])))
+ rows.sort((a,b)=>b[1]-a[1])
+ return '<p><b class="lotname">這筆地號的成交</b> '+(rows.length?rows.length+' 筆</p>'+table(rows):'2012 年起沒有查到。</p>')+'<small>多筆土地一起賣時，登錄只寫第一筆地號，所以可能漏列。有房屋的買賣用門牌登錄，不在這裡。</small>'
+})
 function byYear(rows){
  const land=rows.filter(r=>r[2]==='土地'&&!r[7])
  return yearTable('土地',land.map(r=>[r[1],r[3]]),1)

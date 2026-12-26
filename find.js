@@ -1,4 +1,4 @@
-// Search: names of buildings and communities, roads, and every house number (addr/, made by tools/addresses.py from the city's open file).
+// Search: names of buildings and communities, roads, parcels, and every house number (addr/, made by tools/addresses.py from the city's open file).
 // The road list loads with the first search, the numbers of a road when it is typed or chosen.
 {
  const foundPins=[]
@@ -123,6 +123,59 @@
   }
   return [...exact,...out]
  }
+ // Parcels (lots/, made by tools/lots.py from the city's open file). "平實段45-1地號", "東區平實段 0045-0001" -> district, section, number
+ const lotVersion='ada76224c9'
+ const lotParts={}
+ const fetchLots=file=>lotParts[file]??=fetch('lots/'+file+'.json?v='+lotVersion).then(r=>{
+  if(!r.ok)throw new Error(file)
+  return r.json()
+ }).catch(error=>{
+  delete lotParts[file]
+  throw error
+ })
+ // Some names hold a character of the government's own that no screen shows. Those known for certain are written out; □ stands for the rest and fits any character
+ const known={'\ue0a7':'腳','\ue000':'廍','\ue032':'坔','\ue5bd':'檨','\ue122':'那'}
+ const shown=name=>name.replace(/[\ue000-\uf8ff]/g,c=>known[c]||'□')
+ const fits=(s,want,whole)=>s.key.includes('□')?new RegExp((whole?'^':'^.*?')+s.key.slice(0,whole?undefined:want.length).replace(/□/g,'.')+(whole?'$':'')).test(want):whole?s.key===want:s.key.startsWith(want)
+ let sections=null
+ function readLot(text){
+  // Of a list of parcels, the first
+  let rest=plain(text.split(/[,，、;；~～及和]/)[0].replace(/(\d+)(?=小段)/g,(m,n)=>chinese(Number(n)))).replace(/^台南市?/,''),area=null
+  for(const [name,key] of districtKeys)if(rest.startsWith(name)){
+   area=key
+   rest=rest.slice(name.length)
+   break
+  }
+  const m=/^(.+?段(?:[^\d段]+小段)?)(?:(\d+)(?:[-之](\d+))?)?(?:地號?)?$/.exec(rest)||/^([^\d]+?)(\d+)(?:[-之](\d+))?地號?$/.exec(rest)
+  if(m)return {area,section:m[1],number:m[2]?Number(m[2])+(Number(m[3])?'-'+Number(m[3]):''):''}
+  return {area,section:rest,part:true}
+ }
+ const lotsOf=([text,steps])=>{
+  let x=0,z=0
+  return text?text.split(' ').map((number,i)=>({number,x:x+=steps[i*2],z:z+=steps[i*2+1]})):[]
+ }
+ async function findLots(text){
+  const {area:key,section,number,part}=readLot(text)
+  if(!section)return []
+  if(!sections){
+   sections=[]
+   for(const [area,files] of Object.entries(await fetchLots('index')))files.forEach((all,k)=>{for(const name of all)sections.push({raw:name,name:shown(name),key:plain(shown(name)),area,file:area+'-'+k})})
+  }
+  const inside=sections.filter(s=>!key||s.area===key),exact=inside.filter(s=>fits(s,section,true)||fits(s,section+'段',true))
+  const some=(!part&&exact.length?exact:inside.filter(s=>fits(s,section)||!part&&s.key.includes(section))).slice(0,part?4:number?8:20)
+  if(!number)return some.map(s=>({title:s.name,note:districtName(s.area)+' · 地段，接著輸入地號',go:()=>fill(districtName(s.area)+s.name)}))
+  const out=[]
+  for(const [s,[now,steps,gone,goneSteps]] of await Promise.all(some.map(async s=>[s,(await fetchLots(s.file))[s.raw]]))){
+   const where=districtName(s.area),all=lotsOf([now,steps]),old=gone?lotsOf([gone,goneSteps]):[]
+   const row=(l,was)=>({title:s.name+l.number+'地號',note:where+' · '+(was?'舊地號，現在可能已合併、分割或重測':'地號'),go:()=>goLot(s.area,s,l,was)})
+   const same=all.find(l=>l.number===number),before=!same&&old.find(l=>l.number===number)
+   if(same)out.unshift(row(same))
+   if(before)out.unshift(row(before,true))
+   out.push(...all.filter(l=>l!==same&&l.number.startsWith(number.split('-')[0]+'-')).slice(0,same?6:12).map(l=>row(l)))
+   if(!same&&!before&&exact.length)out.unshift({title:s.name,note:where+' · 查無 '+number+' 地號，可能已合併、分割或重測',go:()=>fill(where+s.name)})
+  }
+  return out
+ }
  function fill(text){
   input.value=text
   input.focus()
@@ -136,21 +189,23 @@
   const text=input.value.trim(),mine=++turn
   if(!text){
    choices=[]
-   return draw('可輸入案名、路名或完整門牌，例如「國泰磐耘」「東區東門路三段100號」。')
+   return draw('可輸入案名、門牌或地號，例如「國泰磐耘」「東區東門路三段100號」「平實段45地號」。')
   }
   const found=findNames(text),named=found.slice(0,40).map(n=>({title:n.name,note:(n.district||districtName(n.area))+' · '+(n.house?'透天':'大樓')+(n.as?' · 地圖上叫「'+n.as+'」':n.off?' · 還沒畫進地圖，看成交':''),go:n.go}))
   choices=named
-  draw('找門牌中…')
+  draw('找門牌與地號中…')
   let message=''
   try{
-   const places=await findAddresses(text)
+   const [doors,parcels]=await Promise.all([findAddresses(text),findLots(text)])
    if(mine!==turn)return
+   // A section and a parcel number are no road, so what only looks like one comes after
+   const places=parcels.length&&/段|地號/.test(text)&&!doors.some(d=>d.note.endsWith('· 門牌'))?[...parcels,...doors]:[...doors,...parcels]
    // With a house number the address comes first, otherwise the names
    choices=/\d/.test(plain(text))&&!found.some(n=>n.key===loose(text))?[...places,...named]:[...named,...places]
-   message=choices.length?(found.length>40?'案名共 '+found.length+' 個，只列前 40 個，多打幾個字會更準。':''):'找不到。可以只打案名或路名的一部分；目前收錄 '+Object.keys(districts).length+' 個行政區，其他區還沒加入。'
+   message=choices.length?(found.length>40?'案名共 '+found.length+' 個，只列前 40 個，多打幾個字會更準。':''):'找不到。可以只打案名、路名或地段的一部分；目前收錄 '+Object.keys(districts).length+' 個行政區，其他區還沒加入。'
   }catch{
    if(mine!==turn)return
-   message='門牌資料載入失敗，請再試一次。'
+   message='門牌或地號資料載入失敗，請再試一次。'
   }
   draw(message)
  }
@@ -242,6 +297,41 @@
      details.hidden=true
      render()
     }
+   }
+  })
+ }
+
+ function goLot(key,section,lot,was){
+  const {x,z,number}=lot,title=section.name+number+'地號'
+  travel(key,()=>{
+   mark(title,x,z)
+   selected=-1
+   look(x,z,innerWidth<740?380:330)
+   const zone=zoneAt(x,z)
+   const near=projects.map((p,i)=>[i,shows(projectArea(i))||projectArea(i)===key?Math.min(...p[4].map(part=>gap(part,x,z))):Infinity]).filter(([,d])=>d<60).sort((a,b)=>a[1]-b[1]).slice(0,3)
+   details.innerHTML='<button aria-label="關閉">×</button><b>'+cell(title)+'</b><p>'+districtName(key)+(was?'</p><p class="doubt"><b>舊地號</b> 今年的地籍資料已經沒有這個號碼，可能合併、分割或重測了。位置是較早年度的。':'')+'</p>'+
+    (zone<0?'<p>中心點不在用地街廓內，可能是道路、水路，或街廓資料沒有涵蓋。</p>':'<p><b class="lotname">土地用途</b> '+cell(uses[zones[zone][1]][0]+' · '+zones[zone][0])+'<br><button class="go" data-zone>看用地規定</button></p>')+
+    (near.length?'<p><b class="lotname">這裡或附近的建案</b></p>'+near.map(([i,d])=>'<button class="go near" data-project="'+i+'">'+cell(projects[i][0])+(d>3?'（約 '+Math.round(d)+' 公尺）':'')+'</button>').join(''):'')+
+    '<div data-sold></div>'+schoolLine([[x,z]])+storeLine(x,z)+
+    '<button class="go" data-clear>移除標記</button>'+
+    '<small>標記是這筆土地的中心點，不是地界；面積、界線和所有權請以地政事務所資料為準。位置依<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/179440">臺南市政府宗地資料</a>。</small>'
+   openDetails()
+   for(const b of details.querySelectorAll('[data-project]'))b.onclick=()=>focusProject(Number(b.dataset.project))
+   const rule=details.querySelector('[data-zone]'),sold=details.querySelector('[data-sold]')
+   if(rule)rule.onclick=()=>showZone(zone)
+   const get=()=>{
+    sold.innerHTML='<p>土地成交載入中…</p>'
+    lotSales(new RegExp('^'+section.raw.replace(/[()]/g,'\\$&').replace(/[\ue000-\uf8ff]/g,'(?:\\d{4,5}|\\D)?')+number+'地號'),x,z).then(html=>{sold.innerHTML=html},()=>offer('載入失敗，再試一次'))
+   }
+   const offer=text=>{
+    sold.innerHTML='<p><button class="go">'+text+'</button></p>'
+    sold.querySelector('button').onclick=get
+   }
+   lite?offer('查這筆地號的土地成交'):get()
+   details.querySelector('[data-clear]').onclick=()=>{
+    clear()
+    details.hidden=true
+    render()
    }
   })
  }
