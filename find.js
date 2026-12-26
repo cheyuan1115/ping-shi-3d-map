@@ -244,7 +244,7 @@
   })
  }
 
- function open(on){
+ function openFind(on){
   panel.hidden=!on
   button.setAttribute('aria-expanded',String(on))
   if(!on)return input.blur()
@@ -258,10 +258,10 @@
   const typed=input.value
   choice.go()
   // A road only fills the box, to go on typing
-  if(input.value===typed||document.activeElement!==input)open(false)
+  if(input.value===typed||document.activeElement!==input)openFind(false)
  }
- button.onclick=()=>open(panel.hidden)
- panel.querySelector('.close').onclick=()=>open(false)
+ button.onclick=()=>openFind(panel.hidden)
+ panel.querySelector('.close').onclick=()=>openFind(false)
  let wait=0
  input.oninput=()=>{
   clearTimeout(wait)
@@ -278,7 +278,7 @@
   if(b)choose(Number(b.dataset.i))
  }
  panel.onkeydown=e=>{
-  if(e.key==='Escape')open(false)
+  if(e.key==='Escape')openFind(false)
   if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
   e.preventDefault()
   const all=[input,...list.querySelectorAll('button')],at=all.indexOf(document.activeElement)
@@ -287,9 +287,9 @@
  addEventListener('keydown',e=>{
   if(e.key!=='/'||e.target.closest?.('input,select,textarea'))return
   e.preventDefault()
-  open(true)
+  openFind(true)
  })
  addEventListener('pointerdown',e=>{
-  if(!panel.hidden&&!e.target.closest('#findPanel,#find'))open(false)
+  if(!panel.hidden&&!e.target.closest('#findPanel,#find'))openFind(false)
  },true)
 }
