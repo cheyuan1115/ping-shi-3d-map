@@ -39,7 +39,7 @@ function buildHeights(){
  g.fillRect(0,0,c.width,c.height)
  g.setTransform(1/FIELD.step,0,0,1/FIELD.step,-FIELD.x/FIELD.step,-FIELD.z/FIELD.step)
  const shapes=isWide(area)?wideShapes():[...district.buildings,...greyBuildings]
- for(const [i,p] of projects.entries())if(projectMeshes[i][0].visible&&(!isWide(projectArea(i))||projectArea(i)===area))for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
+ for(const [i,p] of projects.entries())if((!isWide(projectArea(i))||projectArea(i)===area)&&projectMeshes[i][0].visible)for(const part of p[4])shapes.push([part[5],[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>partPoint(part,a*part[3]/2,b*part[4]/2))])
  shapes.sort((a,b)=>a[0]-b[0])
  for(const [h,points] of shapes){
   g.fillStyle='rgb('+Math.min(255,Math.round(h*2))+',0,0)'

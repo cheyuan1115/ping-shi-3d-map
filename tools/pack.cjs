@@ -1,0 +1,147 @@
+// Splits the data by district, so that the page first loads only what the opening view needs.
+// Run after tools/update_prices.py and tools/rank.py, and after any change to a district file: node tools/pack.cjs
+// Reads prices.js, history.js, rank.js and the district files. Writes districts.js (the light list of every district), summary.js (figures for the
+// rankings), sales/<district>.js, past/<district>.js, around/<district>-p.bin (boxes of the named buildings) and the versions in index.html.
+const fs=require('fs'),path=require('path'),{createHash}=require('crypto')
+const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8')
+const first=['huwei','jiufen','zhengzi','anping','barclay']
+// A new district goes at the end: the numbers of blocks and lots in data/ follow this order
+const later=['east','west','north','south','coast','annan','yongkang','rende','gueiren','shanhua','xinhua','xinshi','anding','madou','jiali','xinying','guanmiao','xigang','qigu','yanshui','liuying','xuejia','xiaying','baihe','houbi','jiangjun','yujing']
+const inside={pingshi:'core',huwei:'core',jiufen:'annan',zhengzi:'north',anping:'coast',barclay:'east'}
+const packs=['core',...later]
+const fringed=later.filter(k=>read(k+'.js').includes('const '+k+'Fringe='))
+const page=['projects.js','metro.js','zoning.js',...first.map(k=>k+'.js')].map(read).join('\n;')
+const early=new Function(page+';return Object.keys(uses)')()
+const all=new Function(page+'\n;'+later.map(k=>read(k+'.js')).join('\n;')+'\n;'+read('prices.js')+'\n;'+read('history.js')+'\n;'+read('rank.js')+
+ `;return {projects,zones,blockNames,areaStart,uses,houses,sales,setAside,transfers,registered,blockSales,pastSales,pastBlocks,rankThrough,salesThrough,
+ facilities:{${later.map(k=>k+':'+k+'Facilities').join(',')}},fringe:{${fringed.map(k=>k+':'+k+'Fringe').join(',')}}}`)()
+const starts=Object.entries(all.areaStart)
+const packOf=kind=>i=>{
+ const region=starts.reduce((found,[name,s])=>i>=s[kind]?name:found,'pingshi')
+ return inside[region]||region
+}
+const projectPack=packOf('projects'),blockPack=packOf('blocks')
+const json=JSON.stringify,hash=text=>createHash('sha256').update(text).digest('hex').slice(0,10)
+const version=f=>hash(fs.readFileSync(path.join(root,f)).toString('latin1').replace(/\r\n/g,'\n'))
+function write(f,data){
+ const file=path.join(root,f)
+ fs.mkdirSync(path.dirname(file),{recursive:true})
+ if(!fs.existsSync(file)||!fs.readFileSync(file).equals(Buffer.from(data)))fs.writeFileSync(file,data)
+}
+const note='// Written by tools/pack.cjs. Do not edit by hand.\n'
+// Sales by district. A name off the map would never be shown, so it stops the run
+const place=new Map(all.projects.map((p,i)=>[p[0],projectPack(i)]))
+const split=(table,where)=>{
+ const out=Object.fromEntries(packs.map(k=>[k,{}]))
+ for(const [name,rows] of Object.entries(table)){
+  const pack=where(name)
+  if(!out[pack])throw new Error('No district for '+name)
+  out[pack][name]=rows
+ }
+ return out
+}
+const byName=t=>split(t,n=>place.get(n)),byBlock=t=>split(t,b=>blockPack(Number(b)))
+const tables={sales:byName(all.sales),setAside:byName(all.setAside),transfers:byName(all.transfers),registered:byName(all.registered),blockSales:byBlock(all.blockSales)}
+const past={pastSales:byName(all.pastSales),pastBlocks:byBlock(all.pastBlocks)}
+const lines=t=>'{\n'+Object.entries(t).map(([k,v])=>' '+json(k)+':'+json(v)).join(',\n')+'\n}'
+const parts=(set,k)=>'{'+Object.entries(set).map(([name,t])=>name+':'+lines(t[k])).join(',\n')+'}'
+for(const k of packs){
+ const head=k==='core'?`// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.
+// Then: reason when set aside, unit, rooms, parking price (10,000 TWD, 0 when not split out).
+// setAside: rows left out of the medians, with the reason. registered: distinct units with a contract that was not cancelled.
+// transfers: presale contracts sold on: year and month, price per ping with parking at its first price (0 unknown), floor area, total, first total, unit.
+// blockSales: completed homes sold in each block since 2021: address, type, year and month, price per ping, floor area, land (ping), total, year built, reason.
+const salesThrough=${json(all.salesThrough)}
+const sales={},setAside={},transfers={},registered={},blockSales={}
+function takeSales(part){
+ Object.assign(sales,part.sales)
+ Object.assign(setAside,part.setAside)
+ Object.assign(transfers,part.transfers)
+ Object.assign(registered,part.registered)
+ Object.assign(blockSales,part.blockSales)
+}
+`:''
+ write('sales/'+k+'.js',note+head+'takeSales('+parts(tables,k)+')\n')
+ write('past/'+k+'.js',note+'// Sales filed from 2012 to 2020, same columns as in sales/\ntakePast('+json(k)+','+parts(past,k)+')\n')
+}
+// Per project with sales: 1 for houses, then for 2023 on and for the last year: median price per ping, highest, 1 when that was a resold contract,
+// median total, highest total, 1 when resold, number of sales
+const middle=v=>{
+ if(!v.length)return 0
+ const a=[...v].sort((x,y)=>x-y),h=a.length>>1
+ return a.length%2?a[h]:(a[h-1]+a[h])/2
+}
+const top=v=>v.reduce((a,b)=>Math.max(a,b),0),end=Number(all.rankThrough.slice(0,4))*100+Number(all.rankThrough.slice(5,7))
+const summary=Object.entries(all.sales).map(([name,list])=>' '+json(name)+':'+json([all.houses.has(name)?1:0,...[202301,end-99].flatMap(from=>{
+ const rows=list.filter(r=>r[2]>=from&&r[3]),sold=(all.transfers[name]||[]).filter(r=>r[0]>=from&&r[1])
+ const most=top(rows.map(r=>r[3])),again=top(sold.map(r=>r[1])),dear=top(rows.map(r=>r[5])),more=top(sold.map(r=>r[3]))
+ return [middle(rows.map(r=>r[3])),Math.max(most,again),again>most?1:0,middle(rows.map(r=>r[5])),Math.max(dear,more),more>dear?1:0,rows.length]
+})]))
+write('summary.js',note+`// Per project: 1 for houses, then for 2023 on and for the last year: median price per ping, highest, 1 when that was a resold contract,
+// median total, highest total, 1 when that was a resold contract, number of sales
+const summary={
+`+summary.join(',\n')+'\n}\n')
+// Named buildings as boxes for the dim surroundings, written like around/<district>.bin
+const mids=new Function('return {'+/const aroundAreas=\{([\s\S]*?)\}\s*(?:\n|$)/.exec(read('around.js'))[1]+'}')()
+for(const k of later){
+ const rows=all.projects.flatMap((p,i)=>projectPack(i)===k?p[4]:[]),[cx,cz]=mids[k].mid,data=new Int16Array(rows.length*6)
+ rows.forEach((r,i)=>[(r[1]-cx)*3,(r[2]-cz)*3,r[3]*10,r[4]*10,r[5]*10,(r[7]||0)*Math.PI/180*1000].forEach((v,j)=>{
+  const n=Math.round(v)
+  if(Math.abs(n)>32767)throw new Error('Out of range in '+k+': '+r)
+  data[i*6+j]=n
+ }))
+ write('around/'+k+'-p.bin',Buffer.from(data.buffer))
+}
+// The light list: every name and number that the page needs before a district is opened
+const count=(k,kind,total)=>{
+ const own=all.areaStart[k][kind],next=starts.map(([,s])=>s[kind]).filter(n=>n>own)
+ return Math.min(total,...next)-own
+}
+const list=later.map(k=>{
+ const s=all.areaStart[k],names=all.projects.slice(s.projects,s.projects+count(k,'projects',all.projects.length)).map(p=>p[0])
+ return ` ${k}:{start:[${s.projects},${s.zones},${s.blocks}],zones:${count(k,'zones',all.zones.length)},blocks:${count(k,'blocks',all.blockNames.length)},files:${json([k+'.js?v='+version(k+'.js'),'sales/'+k+'.js?v='+version('sales/'+k+'.js')])},past:${json('past/'+k+'.js?v='+version('past/'+k+'.js'))},boxes:${json(version('around/'+k+'-p.bin'))},
+  notes:()=>[${k}Schedule,${k}Homes,${k}Tenure],
+  houses:'${names.map(n=>all.houses.has(n)?1:0).join('')}',
+  names:${json(names)}}`
+})
+write('districts.js',note+`// Districts that load when they are opened. start: first number of their projects, zones and blocks, as in data/. houses: 1 for each name that is a row of houses. files: the district and its sales.
+const districts={
+${list.join(',\n')}
+}
+const corePast=${json('past/core.js?v='+version('past/core.js'))}
+// Older outlines near the edge of a district, replaced while it is open
+const fringeOf=${json(all.fringe)}
+const placeFacilities=${lines(all.facilities)}
+${Object.entries(all.uses).filter(([k])=>!early.includes(k)).map(([k,v])=>'uses.'+k+'='+json(v)).join('\n')}
+// Places are kept for what is still to come. A district file adds its rows as before: writing areaStart.<district> tells whose places they take
+{
+ const later={projects:['','','',true,[]],zones:['','',null,null,[]],blocks:''},lists={projects,zones,blocks:blockNames},add={},next={}
+ for(const [kind,rows] of Object.entries(lists)){
+  add[kind]=rows.push
+  Object.defineProperty(rows,'push',{value:(...more)=>{
+   for(const row of more)rows[next[kind]++]=row
+   return rows.length
+  }})
+ }
+ for(const [key,d] of Object.entries(districts)){
+  const start={projects:d.start[0],zones:d.start[1],blocks:d.start[2]}
+  d.names.forEach((name,i)=>{
+   add.projects.call(projects,[name,...later.projects.slice(1)])
+   if(d.houses[i]==='1')houses.add(name)
+  })
+  for(let i=0;i<d.zones;i++)add.zones.call(zones,later.zones)
+  for(let i=0;i<d.blocks;i++)add.blocks.call(blockNames,later.blocks)
+  Object.defineProperty(areaStart,key,{enumerable:true,get:()=>start,set:()=>{Object.assign(next,start)}})
+ }
+}
+`)
+// Versions follow the content, so a browser never pairs new code with stored old data
+const index=path.join(root,'index.html')
+let html=fs.readFileSync(index,'utf8')
+for(const f of ['districts.js','sales/core.js','summary.js']){
+ let n=0
+ html=html.replace(new RegExp('"'+f.replace('.','\\.')+'(\\?v=[\\w-]+)?"','g'),()=>(n++,'"'+f+'?v='+version(f)+'"'))
+ if(n!==1)throw new Error(f+' is not linked once in index.html')
+}
+write('index.html',html)
+console.log('packs',packs.length,'projects',all.projects.length,'zones',all.zones.length,'blocks',all.blockNames.length,'summary',summary.length)

@@ -340,12 +340,12 @@ const cells=new Map()
 const greyBuildings=[...huwei.buildings,...[[jiufen,'jiufen'],[zhengzi,'zhengzi'],[anping,'anping'],[barclay,'barclay']].flatMap(([data,name])=>data.buildings.map(([height,points,block])=>[height,points,block<0?-1:block+areaStart[name].blocks]))]
 // Hidden while a whole district is open that has newer outlines there
 const fringe={
- east:new Set([...eastFringe[0].map(i=>huwei.buildings[i][1]),...eastFringe[1].map(i=>barclay.buildings[i][1])]),
- west:new Set([...westFringe[0].map(i=>anping.buildings[i][1]),...westFringe[1].map(i=>zhengzi.buildings[i][1])]),
- north:new Set(northFringe.map(i=>zhengzi.buildings[i][1])),
- south:new Set([...southFringe[0].map(i=>anping.buildings[i][1]),...southFringe[1].map(i=>barclay.buildings[i][1])]),
- coast:new Set([...coastFringe[0].map(i=>anping.buildings[i][1]),...coastFringe[1].map(i=>zhengzi.buildings[i][1])]),
- annan:new Set(annanFringe[0].map(i=>jiufen.buildings[i][1])),
+ east:new Set([...fringeOf.east[0].map(i=>huwei.buildings[i][1]),...fringeOf.east[1].map(i=>barclay.buildings[i][1])]),
+ west:new Set([...fringeOf.west[0].map(i=>anping.buildings[i][1]),...fringeOf.west[1].map(i=>zhengzi.buildings[i][1])]),
+ north:new Set(fringeOf.north.map(i=>zhengzi.buildings[i][1])),
+ south:new Set([...fringeOf.south[0].map(i=>anping.buildings[i][1]),...fringeOf.south[1].map(i=>barclay.buildings[i][1])]),
+ coast:new Set([...fringeOf.coast[0].map(i=>anping.buildings[i][1]),...fringeOf.coast[1].map(i=>zhengzi.buildings[i][1])]),
+ annan:new Set(fringeOf.annan[0].map(i=>jiufen.buildings[i][1])),
  yongkang:new Set(),
  rende:new Set(),
  gueiren:new Set(),
@@ -496,13 +496,13 @@ function fillMenu(){
  for(const group of groups)group.hidden=!group.childElementCount
 }
 fillMenu()
-projects.forEach(([name,info,url,estimated,parts],i)=>{
+function makeProject(i){
+ const [name,info,url,estimated,parts]=projects[i]
  const label=document.createElement('button')
  label.className='label'
  label.textContent=name
  label.onclick=()=>focusProject(i)
  label.hidden=true
- if(!phone)menuItem(name,i)
  const center=new THREE.Vector3()
  const before=scene.children.length
  const joined=isWide(projectArea(i))?[]:null
@@ -544,13 +544,75 @@ projects.forEach(([name,info,url,estimated,parts],i)=>{
    piece(0,0,side*(d/2-.5),1.5,h,1.45,roof)
   }
  }
- projectMeshes.push(joined||scene.children.slice(before))
- labels.push({label,center,group:projectMeshes[i][0],area:projectArea(i),top:Math.max(...parts.map(p=>p[6])),plain:/號$/.test(name)})
+ projectMeshes[i]=joined||scene.children.slice(before)
+ labels[i]={label,center,group:projectMeshes[i][0],area:projectArea(i),top:Math.max(...parts.map(p=>p[6])),plain:/號$/.test(name)}
+}
+// Projects of a district that is not open yet have a name and a number only
+const unmade={hidden:true},nowhere=new THREE.Vector3()
+projects.forEach(([name,,,,parts],i)=>{
+ if(!phone)menuItem(name,i)
+ if(parts.length)return makeProject(i)
+ projectMeshes[i]=[]
+ labels[i]={label:unmade,center:nowhere,area:projectArea(i)}
 })
+// Districts are fetched when they are opened for the first time: the district and its sales, then the parts of each script that need them
+const bringing={},adopters=[]
+const brought=key=>!districts[key]||bringing[key]==='ready'
+// A file that has run is not run again when the one beside it failed
+const ran={}
+const addScript=src=>ran[src]??=new Promise((done,fail)=>{
+ const script=document.createElement('script')
+ script.src=src
+ script.onload=done
+ script.onerror=()=>{
+  script.remove()
+  delete ran[src]
+  fail(new Error(src))
+ }
+ document.head.append(script)
+})
+// A direct link can ask for a district while the page is still loading its own scripts
+const scriptsRun=new Promise(done=>document.readyState==='complete'?done():addEventListener('DOMContentLoaded',done))
+function bring(key){
+ if(brought(key))return Promise.resolve()
+ return bringing[key]??=Promise.all([...districts[key].files.map(addScript),scriptsRun]).then(()=>{
+  const {start,names}=districts[key]
+  if(!names.every((name,k)=>projects[start[0]+k][0]===name&&projects[start[0]+k][4].length))throw new Error(key)
+  bringing[key]='ready'
+  names.forEach((name,k)=>makeProject(start[0]+k))
+  for(const adopt of adopters)adopt(key)
+ }).catch(error=>{
+  delete bringing[key]
+  throw error
+ })
+}
+let wanted=null
+function forget(){
+ if(!wanted)return
+ wanted=null
+ document.querySelector('#loading').hidden=wides[area]?.state!=='loading'
+}
+// Fetches the district, then goes on, unless something else was asked for meanwhile
+function fetchFirst(key,then){
+ wanted=then
+ document.querySelector('#loading').hidden=false
+ step('下載'+key)
+ bring(key).then(()=>{
+  if(wanted!==then)return
+  forget()
+  then()
+ },()=>{
+  if(wanted!==then)return
+  forget()
+  document.querySelector('header small').textContent=areas[key].title.split(' ')[0]+'載入失敗，請再試一次'
+ })
+}
 const targets=()=>pickable.filter(m=>m.visible&&(m.parent?m.parent===scene||m.parent.visible:projectArea(m.userData.index)===area))
 const blockTargets=()=>blockMeshes.filter(m=>m.parent===scene||m.parent.visible)
 let selected=-1
 function focusProject(i){
+ if(i>=0&&!brought(projectArea(i)))return fetchFirst(projectArea(i),()=>focusProject(i))
+ forget()
  if(i>=0&&!shows(projectArea(i)))setArea(projectArea(i))
  if(landMode||facilityMode||useMode)switchLand(false)
  container.hidden=false
@@ -622,7 +684,7 @@ const facilityList=document.querySelector('#facilityList')
 let facilityMode=false
 const ownFacilities=facilities.length
 const facilityAreas=facilities.map(()=>'pingshi')
-for(const [name,items] of [['huwei',huweiFacilities],['east',[...barclayFacilities,...eastFacilities]],['west',westFacilities],['north',[...zhengziFacilities,...northFacilities]],['south',southFacilities],['coast',[...anpingFacilities,...coastFacilities]],['annan',[...jiufenFacilities,...annanFacilities]],['yongkang',yongkangFacilities],['rende',rendeFacilities],['gueiren',gueirenFacilities],['shanhua',shanhuaFacilities],['xinhua',xinhuaFacilities],['xinshi',xinshiFacilities],['anding',andingFacilities],['madou',madouFacilities],['jiali',jialiFacilities],['xinying',xinyingFacilities],['guanmiao',guanmiaoFacilities],['xigang',xigangFacilities],['qigu',qiguFacilities],['yanshui',yanshuiFacilities],['liuying',liuyingFacilities],['xuejia',xuejiaFacilities],['xiaying',xiayingFacilities],['baihe',baiheFacilities],['houbi',houbiFacilities],['jiangjun',jiangjunFacilities],['yujing',yujingFacilities]]){
+for(const [name,items] of [['huwei',huweiFacilities],...Object.entries(placeFacilities).map(([key,own])=>[key,[...({east:barclayFacilities,north:zhengziFacilities,coast:anpingFacilities,annan:jiufenFacilities}[key]||[]),...own]])]){
  facilities.push(...items)
  facilityAreas.push(...items.map(()=>name))
 }
@@ -640,6 +702,7 @@ const amenityLabels=facilities.map(([name,x,z,height,kind,copy,url],i)=>{
  label.hidden=true
  facilityGroups[Object.keys(areas).indexOf(facilityArea(i))].append(new Option(name,i))
  label.onclick=()=>{
+  if(!brought(facilityArea(i)))return fetchFirst(facilityArea(i),label.onclick)
   selected=-1
   if(!shows(facilityArea(i))){
    openArea(facilityArea(i))
@@ -716,6 +779,8 @@ function setArea(next){
  areaChanged()
 }
 function openArea(next){
+ if(!brought(next))return fetchFirst(next,()=>openArea(next))
+ forget()
  step('打開'+next)
  setArea(next)
  switchLand(false)
@@ -759,7 +824,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   showZone(zone)
  }
 })
-const zoneWalls=buildZoneWalls(),zoneRegions=[...new Set(zones.map((zone,i)=>zoneRegion(i)))],wallsMade=new Set()
+const zoneWalls=buildZoneWalls(),zoneRegions=Object.keys(areas),wallsMade=new Set()
 const useButton=document.querySelector('#use')
 const legend=document.querySelector('#legend')
 let useMode=false
@@ -836,7 +901,9 @@ function showZone(i){
 }
 // There are thousands of blocks: a label is made when there is room for it, and names that read the same are measured once
 const useLabels=[],textWidth=new Map()
-const zoneSpots=zones.map(([code,use,,,points],i)=>{
+const zoneSpots={}
+const makeSpots=region=>zones.map((zone,i)=>i).filter(i=>zoneRegion(i)===region).map(i=>{
+ const [code,use,,,points]=zones[i]
  const [x,z]=zoneCenter(points),text=code+'｜'+uses[use][0]
  let label
  return {use,text,area:zoneRegion(i),center:new THREE.Vector3(x,4,z),get label(){
@@ -930,7 +997,7 @@ function render(){
  })
  // The network shows its lines first, then the main stations and, from nearer, all of them
  const transit=network?[...metroPins.filter(p=>p.tag&&!p.area),...metroPins.filter(p=>p.main),...metroPins.filter(p=>p.place&&distance>5000),...metroPins.filter(p=>p.stop&&!p.main&&distance<16000)]:selected<0&&!sunMode?metroPins.filter(p=>p.area&&shows(p.area)&&(p.tag?p.area===area&&distance>500:distance<5500||p.main)):[]
- const visible=network?transit:useMode?zoneSpots.filter(item=>here(item)&&(!useFilter||item.use===useFilter)):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
+ const visible=network?transit:useMode?zoneRegions.filter(shows).flatMap(region=>zoneSpots[region]??=makeSpots(region)).filter(item=>!useFilter||item.use===useFilter):facilityMode?publicPins:landMode?landLabels:[...transit.filter(p=>p.tag),...buildings.filter(item=>here(item)&&(selected>=0||!crowded(item))),...transit.filter(p=>!p.tag),...publicPins]
  if(!network&&!landMode&&!pickExtra)visible.push(...districtTags())
  if(schoolTags().length){
   // Schools first; projects are only named from near

@@ -1,1 +1,3 @@
 __pycache__/
+# Made by tools/update_prices.py, read by tools/pack.cjs only
+prices.js

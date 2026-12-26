@@ -1,4 +1,4 @@
-"""Refresh prices.js from the Ministry of the Interior open sales data.
+"""Refresh prices.js from the Ministry of the Interior open sales data. The page reads it by district: run tools/pack.cjs afterwards.
 
 data/sales.csv keeps every relevant raw row with the file it came from. Each run adds
 releases that are not stored yet, and replaces a quarter's releases once its season
@@ -1114,9 +1114,6 @@ def main():
     index = os.path.join(ROOT, 'index.html')
     with open(index, encoding='utf-8', newline='') as f:
         page = f.read()
-    page, count = re.subn(r'prices\.js(\?v=\w+)?"', 'prices.js?v=%s-%d"' % (through, sum(map(len, sales.values())) + sum(map(len, blocks.values()))), re.sub(r'prices\.js\?v=[\w-]+"', 'prices.js"', page))
-    if count != 1:
-        raise SystemExit('prices.js is not linked once in index.html')
     page, count = re.subn(r'data-plots="[^"]*"', 'data-plots="%s-%d"' % (through, placed + lost), page)
     if count != 1:
         raise SystemExit('data-plots is not in index.html once')

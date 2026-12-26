@@ -302,6 +302,8 @@ const schoolFile='schools.js?v=20270114e';
  // Another district keeps the view of the schools
  const goArea=openArea
  openArea=next=>{
+  // Comes back here once the district has been fetched
+  if(!brought(next))return goArea(next)
   const stay=on(),keep=chosen
   goArea(next)
   if(!stay)return

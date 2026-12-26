@@ -38,13 +38,20 @@ const tenure={
  '遠雄｜原國賓廣場':['待確認','尚無成交登錄'],
  '嘉鑲｜平實段 32':['地上權',leased]
 }
-Object.assign(schedule,huweiSchedule,jiufenSchedule,zhengziSchedule,anpingSchedule,barclaySchedule,eastSchedule,westSchedule,northSchedule,southSchedule,coastSchedule,annanSchedule,yongkangSchedule,rendeSchedule,gueirenSchedule,shanhuaSchedule,xinhuaSchedule,xinshiSchedule,andingSchedule,madouSchedule,jialiSchedule,xinyingSchedule,guanmiaoSchedule,xigangSchedule,qiguSchedule,yanshuiSchedule,liuyingSchedule,xuejiaSchedule,xiayingSchedule,baiheSchedule,houbiSchedule,jiangjunSchedule,yujingSchedule)
-for(const name of Object.keys({...huweiSchedule,...jiufenSchedule,...zhengziSchedule,...anpingSchedule,...barclaySchedule,...eastSchedule,...westSchedule,...northSchedule,...southSchedule,...coastSchedule,...annanSchedule,...yongkangSchedule,...rendeSchedule,...gueirenSchedule,...shanhuaSchedule,...xinhuaSchedule,...xinshiSchedule,...andingSchedule,...madouSchedule,...jialiSchedule,...xinyingSchedule,...guanmiaoSchedule,...xigangSchedule,...qiguSchedule,...yanshuiSchedule,...liuyingSchedule,...xuejiaSchedule,...xiayingSchedule,...baiheSchedule,...houbiSchedule,...jiangjunSchedule,...yujingSchedule}))tenure[name]=registered[name]?['所有權',owned]:['待確認','尚無成交登錄']
-Object.assign(tenure,eastTenure,westTenure,northTenure,southTenure,coastTenure,annanTenure,yongkangTenure,rendeTenure,gueirenTenure,shanhuaTenure,xinhuaTenure,xinshiTenure,andingTenure,madouTenure,jialiTenure,xinyingTenure,guanmiaoTenure,xigangTenure,qiguTenure,yanshuiTenure,liuyingTenure,xuejiaTenure,xiayingTenure,baiheTenure,houbiTenure,jiangjunTenure,yujingTenure)
-tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
+// Notes of a district join when it is fetched; those of the small areas inside others came with the page
+const smallNotes={core:[[huweiSchedule,huweiHomes]],annan:[[jiufenSchedule,jiufenHomes]],north:[[zhengziSchedule,zhengziHomes]],coast:[[anpingSchedule,anpingHomes]],east:[[barclaySchedule,barclayHomes]]}
+function takeNotes(key){
+ const sets=[...smallNotes[key]||[],...districts[key]?[districts[key].notes()]:[]]
+ for(const [years,units,held={}] of sets){
+  Object.assign(schedule,years)
+  Object.assign(homes,units)
+  for(const name of Object.keys(years))tenure[name]=held[name]||(registered[name]?['所有權',owned]:['待確認','尚無成交登錄'])
+  Object.assign(tenure,held)
+ }
+}
 const tenureTag=name=>'<span class="tenure'+(tenure[name][0]==='地上權'?' lease':tenure[name][0]==='所有權'?' own':'')+'">'+tenure[name][0]+'</span>'
 const tenureLine=name=>'<p>'+tenureTag(name)+' '+tenure[name][1]+'</p>'
-// Homes, shops and source note. Distinct registered units come from prices.js.
+// Homes, shops and source note. Distinct registered units come from sales/.
 const link=(text,url)=>'<a target="_blank" rel="noopener" href="'+url+'">'+text+'</a>'
 const planned='都審規劃數，日後可能調整'
 const homes={
@@ -66,7 +73,8 @@ const homes={
  '遠雄｜原國賓廣場':[368,12,planned],
  '嘉鑲｜平實段 32':[464,14,planned]
 }
-Object.assign(homes,huweiHomes,jiufenHomes,zhengziHomes,anpingHomes,barclayHomes,eastHomes,westHomes,northHomes,southHomes,coastHomes,annanHomes,yongkangHomes,rendeHomes,gueirenHomes,shanhuaHomes,xinhuaHomes,xinshiHomes,andingHomes,madouHomes,jialiHomes,xinyingHomes,guanmiaoHomes,xigangHomes,qiguHomes,yanshuiHomes,liuyingHomes,xuejiaHomes,xiayingHomes,baiheHomes,houbiHomes,jiangjunHomes,yujingHomes)
+takeNotes('core')
+tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
 function homeLine(name){
  const h=homes[name]
  if(!h)return ''
@@ -113,6 +121,7 @@ yearInput.oninput=()=>{
 }
 const baseFocus=focusProject
 focusProject=i=>{
+ if(i>=0&&!brought(projectArea(i)))return fetchFirst(projectArea(i),()=>focusProject(i))
  // In the price view, labels and the project menu open the sales panel.
  if(tool===tools.price&&i>=0&&shows(projectArea(i))){
   if(!standing(i))setYear(2033)
@@ -146,35 +155,40 @@ function blockSummary(b){
   return s?'<p><b class="lotname">'+(kind==='透天'?'透天':'大樓與華廈')+'</b> '+s.count+' 筆，'+(kind==='透天'?'每戶總價中位數 <b>'+wan(s.total)+' 萬元</b>（'+wan(Math.min(...s.rows.map(r=>r[6])))+' 至 '+wan(Math.max(...s.rows.map(r=>r[6])))+'）':'每坪中位數 <b>'+s.unit.toFixed(1)+' 萬元</b>')+'</p>':''
  }).join('')
 }
-// history.js holds the sales filed from 2012 to 2020; medians and colours keep to 2021 onwards
-// It is large and fetched after the map; phones fetch it only when somebody asks for it
-let pastReady=false
-function fetchPast(){
- if(document.querySelector('#past'))return
- const script=document.createElement('script')
- script.id='past'
- script.src='history.js?v=20270116f'
- script.onload=()=>{
-  pastReady=true
-  for(const spot of document.querySelectorAll('.past')){
-   if(spot.dataset.block)showBlock(Number(spot.dataset.block))
-   else spot.outerHTML=pastSection(spot.dataset.name)||'<p>2012 至 2020 年沒有成交登錄。</p>'
-  }
- }
- script.onerror=()=>{
-  script.remove()
-  for(const button of document.querySelectorAll('.past button'))button.textContent='載入失敗，再試一次'
- }
- document.head.append(script)
+// past/ holds the sales filed from 2012 to 2020 by district; medians and colours keep to 2021 onwards
+// They follow after a district has opened; phones fetch them only when somebody asks for them
+const pastSales={},pastBlocks={},pastState={}
+const pastOf=()=>area==='pingshi'||area==='huwei'?['core']:area==='east'?['east','core']:[area]
+const pastReady=()=>pastOf().every(key=>pastState[key]==='ready')
+function takePast(key,part){
+ Object.assign(pastSales,part.pastSales)
+ Object.assign(pastBlocks,part.pastBlocks)
+ pastState[key]='ready'
 }
-if(!lite)fetchPast()
+function fetchPast(){
+ for(const key of pastOf()){
+  if(pastState[key])continue
+  pastState[key]='loading'
+  addScript(key==='core'?corePast:districts[key].past).then(()=>{
+   if(!pastReady())return
+   for(const spot of document.querySelectorAll('.past')){
+    if(spot.dataset.block)showBlock(Number(spot.dataset.block))
+    else spot.outerHTML=pastSection(spot.dataset.name)||'<p>2012 至 2020 年沒有成交登錄。</p>'
+   }
+  },()=>{
+   pastState[key]=''
+   for(const button of document.querySelectorAll('.past button'))button.textContent='載入失敗，再試一次'
+  })
+ }
+}
+if(!lite)scriptsRun.then(fetchPast)
 document.addEventListener('click',e=>{
  if(!e.target.closest?.('.past button'))return
  e.target.textContent='載入中…'
  fetchPast()
 })
 const pastButton=kind=>'<div class="past" '+kind+'><p><button class="allsales">載入 2012 至 2020 年的成交</button></p></div>'
-const blockAll=b=>[...pastReady&&pastBlocks[b]||[],...blockSales[b]||[]].sort((x,y)=>x[2]-y[2])
+const blockAll=b=>[...pastReady()&&pastBlocks[b]||[],...blockSales[b]||[]].sort((x,y)=>x[2]-y[2])
 function yearTable(title,pairs,unit){
  const years=[...new Set(pairs.map(p=>Math.floor(p[0]/100)))].sort()
  return years.length?'<table><tr><th>'+title+'成交年</th><th>筆數</th><th>'+(unit?'每坪中位數萬':'總價中位數萬')+'</th></tr>'+years.map(y=>{
@@ -183,7 +197,7 @@ function yearTable(title,pairs,unit){
  }).join('')+'</table>':''
 }
 function pastSection(name){
- if(!pastReady)return pastButton('data-name="'+name+'"')
+ if(!pastReady())return pastButton('data-name="'+name+'"')
  const rows=pastSales[name]
  if(!rows)return ''
  const house=houses.has(name)
@@ -192,10 +206,10 @@ function pastSection(name){
 }
 function showBlock(b){
  selected=-1
- const all=blockAll(b).reverse(),since=pastReady?'2012':'2021'
+ const all=blockAll(b).reverse(),since=pastReady()?'2012':'2021'
  details.innerHTML='<button aria-label="關閉">×</button><b>'+blockNames[b]+'街廓</b><p>'+zones[zoneOfBlock(b)][0]+'</p>'+
  (all.length?(blockSales[b]?blockSummary(b):'<p>2021 年起沒有成交，以下是更早的紀錄。</p>')+yearTable('透天',all.filter(r=>!r[8]&&r[1]==='透天').map(r=>[r[2],r[6]]))+yearTable('大樓與華廈',all.filter(r=>!r[8]&&r[1]!=='透天'&&r[3]).map(r=>[r[2],r[3]]),1)+
- '<p><b class="lotname">'+since+' 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>'+since+' 年起沒有成屋成交登錄。</p>')+(pastReady?'':pastButton('data-block="'+b+'"'))+
+ '<p><b class="lotname">'+since+' 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>'+since+' 年起沒有成屋成交登錄。</p>')+(pastReady()?'':pastButton('data-block="'+b+'"'))+
  '<small>內政部實價登錄成屋資料，登記至 '+salesThrough+'，每月自動更新 3 次。依門牌歸入街廓，* 不計入中位數。透天總價受地坪、屋齡、裝修影響，筆數少時中位數僅供參考。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
@@ -285,7 +299,7 @@ function showHouses(i){
  const name=projects[i][0],s=priceStats(name)
  selected=-1
  if(!s){
-  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(!pastReady?'2021 年起沒有可計入行情的成交。':pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
+  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(!pastReady()?'2021 年起沒有可計入行情的成交。':pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
   openDetails()
   return
  }
@@ -482,6 +496,7 @@ const sunArea=areaChanged
 areaChanged=()=>{
  sunArea()
  listPrices()
+ if(!lite)fetchPast()
 }
 if(area!=='pingshi')areaChanged()
 document.querySelector('#through').textContent='登記資料至 '+salesThrough+'。'
@@ -491,3 +506,10 @@ function openTool(){
 }
 window.addEventListener('hashchange',openTool)
 openTool()
+adopters.push(key=>{
+ takeNotes(key)
+ statsKept.clear()
+ const [first]=districts[key].start
+ districts[key].names.forEach((name,k)=>{for(const mesh of projectMeshes[first+k])mesh.visible=standing(first+k)})
+ for(const {index} of pickable.map(m=>m.userData))if(projectArea(index)===key&&index<first)for(const mesh of projectMeshes[index])mesh.visible=standing(index)
+})

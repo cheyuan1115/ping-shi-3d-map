@@ -1,5 +1,5 @@
 // Ranking of all Tainan: every community in one list, and the districts side by side.
-// Data: rank.js (tools/rank.py) for presales everywhere, prices.js for the communities on the map. A new area joins by its entry in "inside".
+// Data: rank.js (tools/rank.py) for presales everywhere, summary.js (tools/pack.cjs) for the communities on the map. A new area joins by its entry in "inside".
 {
  // Highest or median, for every table of this page
  let mode=0
@@ -27,11 +27,6 @@
  }
  const districtOf={}
  for(const [d,list] of Object.entries(inside))for(const a of list)districtOf[a]=d
- const middle=v=>{
-  if(!v.length)return 0
-  const a=[...v].sort((x,y)=>x-y),h=a.length>>1
-  return a.length%2?a[h]:(a[h-1]+a[h])/2
- }
  const end=Number(rankThrough.slice(0,4))*100+Number(rankThrough.slice(5,7))
  // Periods: the first month counted
  const periods=[['2023 年起',202301],['近 1 年',end-99]]
@@ -39,14 +34,12 @@
  const items=[]
  projects.forEach(([name],i)=>{
   const d=districtOf[projectArea(i)]
-  if(!d||!sales[name])return
-  const by=periods.map(([,from])=>{
-   const rows=sales[name].filter(r=>r[2]>=from&&r[3]),later=(transfers[name]||[]).filter(r=>r[0]>=from&&r[1])
-   const top=Math.max(0,...rows.map(r=>r[3])),resold=Math.max(0,...later.map(r=>r[1]))
-   const dear=Math.max(0,...rows.map(r=>r[5])),again=Math.max(0,...later.map(r=>r[3]))
-   return {price:middle(rows.map(r=>r[3])),most:Math.max(top,resold),passed:resold>top,total:middle(rows.map(r=>r[5])),dear:Math.max(dear,again),again:again>dear,count:rows.length}
+  if(!d||!summary[name])return
+  const [house,...figures]=summary[name],by=periods.map((p,k)=>{
+   const [price,most,passed,total,dear,again,count]=figures.slice(k*7,k*7+7)
+   return {price,most,passed:!!passed,total,dear,again:!!again,count}
   })
-  items.push({name,d,house:houses.has(name),i,by})
+  items.push({name,d,house:!!house,i,by})
  })
  for(const [d,{top}] of Object.entries(ranking))for(const t of top){
   if(t[13].some(n=>projectAt.has(n))||t[0]==='未填案名')continue

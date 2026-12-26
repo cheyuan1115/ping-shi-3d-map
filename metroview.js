@@ -195,6 +195,7 @@ function showLine(id){
 }
 function showStop(id,code){
  const {line,group}=metroOf[id],[,name,x,z,home,place]=line.stops.find(s=>s[0]===code),deep=line.under.has(code)
+ if(home&&!brought(home))return fetchFirst(home,()=>showStop(id,code))
  // Inside a finished district the station is shown among its buildings
  if(home&&!shows(home))setArea(home)
  if(!home&&!metroOpen())openMetro()

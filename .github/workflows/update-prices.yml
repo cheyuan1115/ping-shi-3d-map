@@ -16,11 +16,12 @@ jobs:
       - uses: actions/checkout@v5
       - run: python3 tools/update_prices.py
       - run: python3 tools/rank.py || echo "::warning::rank.py failed, ranking not refreshed"
+      - run: node tools/pack.cjs
       - name: Publish changes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add data/plots.csv plots.js data/sales.csv data/rank.csv prices.js rank.js index.html
+          git add data/plots.csv plots.js data/sales.csv data/rank.csv rank.js index.html districts.js summary.js sales past
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
