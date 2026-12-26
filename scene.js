@@ -1131,7 +1131,7 @@ function render(){
   const p=center.clone().project(camera)
   const x=(p.x+1)*innerWidth/2
   let y=(1-p.y)*innerHeight/2-8
-  const off=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]
+  const off=group?.visible===false||p.z>1||p.z< -1||x<0||x>innerWidth||y<0||y>innerHeight||selected>=0&&item!==labels[selected]&&!item.beside
   if(off)return
   // Only names that are shown enter the page: laying out thousands of them took iPhones many seconds and closed the page
   const anchor=y

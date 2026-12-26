@@ -74,13 +74,15 @@ function drawZones(list=zones.slice(0,areaStart.east.zones)){
  for(const [,use,,,points] of list){
   path(points)
   ctx.closePath()
-  ctx.globalAlpha=.6
+  // Quiet, so that buildings stand out; the land-use view adds the full colours
+  ctx.globalAlpha=use==='park'?.5:.2
   ctx.fillStyle=uses[use][1]
   ctx.fill()
-  ctx.globalAlpha=1
+  ctx.globalAlpha=.5
   ctx.strokeStyle=uses[use][1]
   ctx.lineWidth=1.6
   ctx.stroke()
+  ctx.globalAlpha=1
  }
 }
 // Translucent curtains around the blocks, shown in the land-use view: one mesh per use and region, made when first shown.
@@ -99,7 +101,7 @@ function buildZoneWalls(){
  return region=>made[region]=made[region]||Object.entries(zones.reduce((sorted,[,use,,,points],i)=>{
   if(zoneRegion(i)===region)(sorted[use]=sorted[use]||[]).push(points)
   return sorted
- },{})).map(([use,shapes])=>{
+ },{})).flatMap(([use,shapes])=>{
   const position=[],uv=[]
   for(const points of shapes)points.forEach(([x,z],i)=>{
    const [a,b]=points[(i+1)%points.length]
@@ -113,6 +115,14 @@ function buildZoneWalls(){
   wall.visible=false
   wall.userData.use=use
   scene.add(wall)
-  return wall
+  const flat=[]
+  for(const points of shapes)for(const face of THREE.ShapeUtils.triangulateShape(points.map(([x,z])=>new THREE.Vector2(x,z)),[]))for(const k of face)flat.push(points[k][0],.6,points[k][1])
+  const sheet=new THREE.BufferGeometry()
+  sheet.setAttribute('position',new THREE.Float32BufferAttribute(flat,3))
+  const cover=new THREE.Mesh(sheet,new THREE.MeshBasicMaterial({color:uses[use][1],transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}))
+  cover.visible=false
+  cover.userData.use=use
+  scene.add(cover)
+  return [wall,cover]
  })
 }
