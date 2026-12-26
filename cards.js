@@ -71,6 +71,14 @@
    sheets[about?1:pageOf(part,last)].append(part)
    if(part.matches('table')&&part.querySelector('th:nth-child(2)')?.textContent==='長 × 寬')last.sizes=true
   }
+  let acts=top.nextElementSibling
+  if(!acts?.querySelector('.report')){
+   acts=document.createElement('p')
+   top.after(acts)
+  }
+  acts.className='acts'
+  acts.insertAdjacentHTML('beforeend',shareLink.button(top.dataset.name))
+  keepAddress(top.dataset.name)
   if(!sheets[0].childElementCount)sheets[0].innerHTML='<p>還沒有成交登錄。</p>'
   const at=projectAt.get(top.dataset.name),sale=sheets[0].querySelector(':scope>.forsale')
   const school=sheets[2].querySelector(':scope>.schoolLine'),near=storeLine(...middleOf(at))+stationsNear(at)

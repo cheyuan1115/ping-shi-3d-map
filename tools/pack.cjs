@@ -1,7 +1,7 @@
 // Splits the data by district, so that the page first loads only what the opening view needs.
 // Run after tools/update_prices.py and tools/rank.py, and after any change to a district file: node tools/pack.cjs
 // Reads prices.js, history.js, rank.js and the district files. Writes districts.js (the light list of every district), summary.js (figures for the
-// rankings), sales/<district>.js, past/<district>.js, around/<district>-p.bin (boxes of the named buildings) and the versions in index.html.
+// rankings), sales/<district>.js, sales/finder.js (search by condition), past/<district>.js, around/<district>-p.bin (boxes of the named buildings) and the versions in index.html.
 const fs=require('fs'),path=require('path'),{createHash}=require('crypto')
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8')
 const first=['huwei','jiufen','zhengzi','anping','barclay']
@@ -93,6 +93,35 @@ write('summary.js',note+`// Per project: 1 for houses, then for 2023 on and for 
 // median total, highest total, 1 when that was a resold contract, number of sales
 const summary={
 `+summary.join(',\n')+'\n}\n// Names in the list of management committees for buildings that the map calls by their address\nconst registryNames='+json(registry.names)+'\n')
+// For the search by condition: every community with its completion, schools and the sales of the last two years
+{
+ const script=read('explore.js'),own=script.slice(script.indexOf('const schedule={'),script.indexOf('// Notes of a district join'))
+ const files=[...first,...later],notes=new Function(page+'\n;'+later.map(k=>read(k+'.js')).join('\n;')+'\n;'+own+
+  ';Object.assign(schedule,'+files.map(k=>k+'Schedule').join(',')+');Object.assign(tenure,'+files.map(k=>"typeof "+k+"Tenure==='undefined'?{}:"+k+'Tenure').join(',')+');return {schedule,tenure}')()
+ const {zones:elementary,junior}=new Function(read('schools.js')+';return {zones:schoolZones.elementary,junior:schoolZones.junior}')()
+ const within=(x,z,ring)=>{
+  let hit=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++)if((ring[i][1]>z)!==(ring[j][1]>z)&&x<(ring[j][0]-ring[i][0])*(z-ring[i][1])/(ring[j][1]-ring[i][1])+ring[i][0])hit=!hit
+  return hit
+ }
+ const open=set=>set.zones.map(([basic,shared,shapes])=>({schools:[...basic,...shared],shapes:shapes.map(rings=>rings.map(steps=>{
+  const points=[[steps[0],steps[1]]]
+  for(let i=2;i<steps.length;i+=2)points.push([points.at(-1)[0]+steps[i],points.at(-1)[1]+steps[i+1]])
+  return points
+ })).map(rings=>({rings,box:[0,1].flatMap(k=>[Math.min(...rings[0].map(p=>p[k])),Math.max(...rings[0].map(p=>p[k]))])}))}))
+ const zonesOf={e:open(elementary),j:open(junior)},schoolsAt=(set,parts)=>[...new Set(parts.flatMap(([,x,z])=>set.find(zone=>zone.shapes.some(({rings,box:[a,b,c,d]})=>x>=a&&x<=b&&z>=c&&z<=d&&within(x,z,rings[0])&&!rings.slice(1).some(r=>within(x,z,r))))?.schools||[]))]
+ const [year,month]=all.salesThrough.split('/').map(Number),now=year*12+month,places=packs.map(k=>k==='core'?'pingshi':k)
+ const rows=all.projects.map(([name,,,,parts],i)=>{
+  if(!parts.length)return 0
+  const [done,text='']=notes.schedule[name]||[],at=/(\d{4}) 年 (\d+) 月/.exec(text)
+  const late=(all.sales[name]||[]).filter(r=>r[5]&&now-(Math.floor(r[2]/100)*12+r[2]%100)<24)
+  // Parking that cannot be told apart is still in the size and the price per ping of a sale marked 2: those stay unknown
+  return [packs.indexOf(projectPack(i)),done?(at&&Number(at[1])===done?done*100+Number(at[2]):done*100+12):0,/已完工/.test(text)?1:0,schoolsAt(zonesOf.e,parts),schoolsAt(zonesOf.j,parts),
+   /^地上權/.test((notes.tenure[name]||[''])[0])?1:0,late.flatMap(r=>[r[10]===2?0:r[4],r[10]===2?0:r[3],r[5],Number((/^(\d+)房/.exec(r[8]||'')||[])[1]||0)])]
+ })
+ const names=set=>set.schools.map(s=>[s[0],s[1]])
+ write('sales/finder.js',note+'const finder={places:'+json(places)+',elementary:'+json(names(elementary))+',junior:'+json(names(junior))+',rows:[\n'+rows.map(json).join(',\n')+'\n]}\n')
+}
 // Named buildings as boxes for the dim surroundings, written like around/<district>.bin
 const mids=new Function('return {'+/const aroundAreas=\{([\s\S]*?)\}\s*(?:\n|$)/.exec(read('around.js'))[1]+'}')()
 for(const k of later){
@@ -120,6 +149,7 @@ write('districts.js',note+`// Districts that load when they are opened. start: f
 const districts={
 ${list.join(',\n')}
 }
+const finderFile=${json('sales/finder.js?v='+version('sales/finder.js'))}
 const corePast=${json('past/core.js?v='+version('past/core.js'))}
 // Older outlines near the edge of a district, replaced while it is open
 const fringeOf=${json(all.fringe)}
