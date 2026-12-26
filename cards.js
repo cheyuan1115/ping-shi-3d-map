@@ -90,9 +90,9 @@
   keepAddress(top.dataset.name)
   const name=top.dataset.name,firm=builders[name],brand=brands[name],byName=brand?.[1]==='案名'
   const said=(head,text)=>'<b class="lotname">'+head+'</b> '+plain(text)
-  const told=!brand?'':byName?'<small>建商是依案名系列判斷，沒有逐案查證。</small>':'<small>建商依<a target="_blank" rel="noopener" href="'+(brand[1]||projects[projectAt.get(name)][2])+'">這個來源</a>。</small>'
+  const told=!brand?'':byName?'<small>建商是依案名系列判斷，沒有逐案查證。</small>':brand[1]&&!brand[1].startsWith('http')?'<small>建商依'+plain(brand[1])+'登載的資料。</small>':'<small>建商依<a target="_blank" rel="noopener" href="'+(brand[1]||projects[projectAt.get(name)][2])+'">這個來源</a>。</small>'
   const filed=firm?'<small>'+(brand?'起造人是':'這是')+'預售備查時登記的'+(brand?'公司':'起造人，多半就是建商')+'，也可能是為這個案子成立的公司、關係企業或合建的一方。來源：<a target="_blank" rel="noopener" href="https://data.gov.tw/dataset/176351">內政部預售屋備查資料</a></small>':''
-  sheets[1].insertAdjacentHTML('afterbegin','<p class="builder">'+(brand?said('建商',brand[0])+(firm?'<br>'+said('登記起造人',firm.join('、')):''):firm?said('建商',firm.join('、')):said('建商','沒有查到')+'<br><small>內政部只公開 2021 年 7 月以後申報的預售案。</small>')+(told||filed?'<br>'+told+filed:'')+'</p>')
+  sheets[1].insertAdjacentHTML('afterbegin','<p class="builder">'+(brand?said('建商',brand[0])+(firm?'<br>'+said('登記起造人',firm.join('、')):''):firm?said('建商',firm.join('、')):said('建商','沒有查到')+'<br><small>內政部只公開 2021 年 7 月以後申報的預售案。'+(/號$|號之/.test(name.replace(/（.*?）/g,''))?'':'<a target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent('台南 "'+name.replace(/（.*?）/g,'').trim()+'" 建設公司 591')+'">上網查這個社區的建商 ↗</a>')+'</small>')+(told||filed?'<br>'+told+filed:'')+'</p>')
   if(!sheets[0].childElementCount)sheets[0].innerHTML='<p>還沒有成交登錄。</p>'
   if(brand||firm)sheets[0].insertAdjacentHTML('afterbegin','<p class="maker" style="margin:0">'+said('建商',brand?brand[0]:firm.join('、'))+(byName?' <small style="display:inline">依案名判斷</small>':'')+'</p>')
   const at=projectAt.get(top.dataset.name),sale=sheets[0].querySelector(':scope>.forsale')
