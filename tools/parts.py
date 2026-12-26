@@ -2,7 +2,7 @@
 
 data/parts.csv holds what data/sales.csv leaves out, one line per sale: serial number, private floor area (main, annex and
 balcony, square metres), kind of parking space, number of spaces, 1 when the building has a management organisation.
-update_prices.py calls take() for every file it opens and facts() after its tables are built."""
+update_prices.py calls take() for every file it opens and without_parking() for the prices and facts() after its tables are built."""
 import csv, io, os, re, statistics
 
 STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'parts.csv')
@@ -51,6 +51,45 @@ def shared(row, private):
         return None
     share = (1 - private / (total - bay)) * 100
     return share if 1 < share < 60 else None
+
+
+def months(row):
+    date = row['交易年月日'].zfill(7)
+    return int(date[:3]) * 12 + int(date[3:5])
+
+
+def markets(known, kept):
+    """Prices of one parking space by community and kind, with their month, from the sales that split them out."""
+    out = {}
+    for name, rows in kept.items():
+        for row in rows:
+            k = known.get(row['編號'])
+            each = amount(row['車位總價元']) / 1e4 / k[2] if k and k[2] else 0
+            if k and k[1] and 10 <= each <= 1000:
+                out.setdefault((name, k[1]), []).append((months(row), each))
+    return out
+
+
+def without_parking(name, row, known, market):
+    """[] when the filed price per ping already leaves parking out or there is none.
+    [price, 1] in 10,000 TWD per ping when parking was filed inside the total and its usual price in the community is known:
+    the median of the same kind within 18 months, or of all when those are fewer than three. [None, 2] when it cannot be taken out."""
+    k = known.get(row['編號'])
+    if '車位' not in row['交易標的'] and not (k and k[2]):
+        return []
+    bay, split = amount(row['車位移轉總面積平方公尺']), amount(row['車位總價元'])
+    if bay and split:
+        return []
+    area = (amount(row['建物移轉總面積平方公尺']) - bay) / 3.305785
+    if not bay or not k or not k[2] or area <= 0:
+        return [None, 2]
+    every = market.get((name, k[1]), [])
+    near = [p for when, p in every if abs(when - months(row)) <= 18]
+    used = near if len(near) >= 3 else [p for _, p in every]
+    price = (amount(row['總價元']) / 1e4 - statistics.median(used) * k[2]) / area if len(used) >= 3 else 0
+    # Far from the filed price: a tiny home with parking worth as much, or a mistake in the filing
+    filed = amount(row['單價元平方公尺']) * 3.305785 / 1e4
+    return [round(price, 1), 1] if .75 * filed < price < 1.5 * filed else [None, 2]
 
 
 def usual(values):

@@ -108,7 +108,9 @@ def table(rows, through):
         ground = lambda r: re.search('一層|店|見其他登記事項', re.sub('[二三四五六七八九十]+一層', '', r['戶別'])) or len(re.split('[,，、]', r['戶別'])) > 2
         return [r for r in part if (20 <= size(r) <= 150 if r['型態'] == '透天' else size(r) <= 250 and not ground(r))]
     # Medians: price per ping, total, floor area; then the number of sales behind them, highest price per ping and highest total
-    line = lambda part: [middle([float(r['每坪萬元']) for r in part]), round(middle([int(r['總價萬元']) for r in part])), middle([float(r['坪數']) for r in part]), len(part), most(part), dear(part)]
+    # Medians use the price without parking where update_prices.py could take it out. The highest prices are as filed
+    prices = lambda part: [base.PRICED.get(r['編號']) or float(r['每坪萬元']) for r in part]
+    line = lambda part: [middle(prices(part)), round(middle([int(r['總價萬元']) for r in part])), middle([float(r['坪數']) for r in part]), len(part), most(part), dear(part)]
     most = lambda part: max((float(r['每坪萬元']) for r in upper(part)), default=0)
     dear = lambda part: max((int(r['總價萬元']) for r in upper(part)), default=0)
     drawn = on_map()
@@ -148,6 +150,9 @@ def main():
     through = datetime.datetime.strptime(day, '%Y%m%d').date()
     keep = back(through, 13)
     rows = [r for r in rows if r['檔別'] != 'a' or r['日期'] >= keep]
+    with open(base.STORE, encoding='utf-8', newline='') as f:
+        stored = list(csv.DictReader(f))
+    base.build(stored)
     data = table(rows, through)
     if len(data) < 30:
         raise SystemExit('Only %d districts; nothing written' % len(data))

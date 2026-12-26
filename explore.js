@@ -206,7 +206,7 @@ function pastSection(name){
  if(!rows)return ''
  const house=houses.has(name)
  return '<p><b class="lotname">歷年行情（2012 年起）</b></p>'+yearTable('',[...rows,...sales[name]||[]].filter(r=>!r[6]&&(house||r[3])).map(r=>[r[2],house?r[5]:r[3]]),!house)+
- '<details><summary>2012 至 2020 年登記的 '+rows.length+' 筆</summary><table class="dense"><tr><th>年月</th><th>'+(house?'門牌':'戶別')+'</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+[...rows].reverse().map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+perPing(r[3])+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table></details>'
+ '<details><summary>2012 至 2020 年登記的 '+rows.length+' 筆</summary><table class="dense"><tr><th>年月</th><th>'+(house?'門牌':'戶別')+'</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+[...rows].reverse().map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+perPing(r[3])+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table><small>這些單價照登記，車位沒有分開的會含車位。</small></details>'
 }
 function showBlock(b){
  selected=-1
@@ -214,7 +214,7 @@ function showBlock(b){
  details.innerHTML='<button aria-label="關閉">×</button><b>'+blockNames[b]+'街廓</b><p>'+zones[zoneOfBlock(b)][0]+'</p>'+
  (all.length?(blockSales[b]?blockSummary(b):'<p>2021 年起沒有成交，以下是更早的紀錄。</p>')+yearTable('透天',all.filter(r=>!r[8]&&r[1]==='透天').map(r=>[r[2],r[6]]))+yearTable('大樓與華廈',all.filter(r=>!r[8]&&r[1]!=='透天'&&r[3]).map(r=>[r[2],r[3]]),1)+
  '<p><b class="lotname">'+since+' 年起共 '+all.length+' 筆</b></p>'+blockRows(all):'<p>'+since+' 年起沒有成屋成交登錄。</p>')+(pastReady()?'':pastButton('data-block="'+b+'"'))+
- '<small>內政部實價登錄成屋資料，登記至 '+salesThrough+'，每月自動更新 3 次。依門牌歸入街廓，* 不計入中位數。透天總價受地坪、屋齡、裝修影響，筆數少時中位數僅供參考。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ '<small>內政部實價登錄成屋資料，登記至 '+salesThrough+'，每月自動更新 3 次。依門牌歸入街廓，* 不計入中位數。這裡的大樓單價照登記，車位沒有分開的會含車位。透天總價受地坪、屋齡、裝修影響，筆數少時中位數僅供參考。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
 const baseZone=showZone
@@ -243,7 +243,7 @@ function resoldLine(name){
 }
 function recentSales(s,name){
  const totals=s.rows.map(r=>r[5]),units=s.rows.map(r=>r[3]).filter(Boolean)
- return (units.length?'<p><b class="lotname">成交單價</b> 每坪 '+Math.min(...units).toFixed(1)+' 至 '+Math.max(...units).toFixed(1)+' 萬元（已扣車位）</p>':'')+'<p><b class="lotname">成交總價</b> '+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元（車位計入總價）</p>'+resoldLine(name)+'<table><tr><th>最近成交</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+perPing(r[3])+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table><p><button class="allsales">看全部成交</button></p>'
+ return (units.length?'<p><b class="lotname">成交單價</b> 每坪 '+Math.min(...units).toFixed(1)+' 至 '+Math.max(...units).toFixed(1)+' 萬元</p>'+parkingNote(s.rows):'')+'<p><b class="lotname">成交總價</b> '+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元（車位計入總價）</p>'+resoldLine(name)+'<table><tr><th>最近成交</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+unitPrice(r)+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table><p><button class="allsales">看全部成交</button></p>'
 }
 
 // Registered prices
@@ -286,6 +286,12 @@ function paintPrices(){
   }
   return cache.get(key)
  },false)
+}
+// Parking filed inside the price: taken out at the usual price in the community (r[10] is 1), or still in it (2)
+const unitPrice=r=>r[3]?r[10]===1?'約 '+r[3].toFixed(1):r[3].toFixed(1)+(r[10]===2?'<br><small>含車位</small>':''):'－'
+function parkingNote(rows){
+ const about=rows.filter(r=>r[10]===1).length,within=rows.filter(r=>r[10]===2).length
+ return about||within?'<p><small>'+(about?'「約」'+about+' 筆：登記時車位沒有分開，用同社區車位中位數扣除後估算。':'')+(within?'「含車位」'+within+' 筆：車位價格或面積不明，無法扣除，單價照登記，通常偏低。':'')+'</small></p>':''
 }
 const unitText=r=>(r[1]&&!/樓/.test(r[7])?r[1]+' 樓 ':'')+(r[7]||'')+(r[8]?'<br><small>'+r[8]+'</small>':'')
 const totalText=r=>wan(r[5])+(r[9]?'<br><small>含車位 '+wan(r[9])+'</small>':'')
@@ -341,14 +347,14 @@ function showPrice(i,part,floor){
   const line=(label,x)=>'<tr><td>'+label+'</td><td>'+(x?x.count:0)+'</td><td>'+(x?x.median.toFixed(1):'－')+'</td></tr>'
   const quarters=[...new Set(s.rows.map(r=>Math.floor(r[2]/100)+' Q'+Math.ceil(r[2]%100/3)))]
   const at=floor?priceStats(name,tower,floor,floor):null
-  html+='<p>每坪中位數 <b>'+s.median.toFixed(1)+' 萬元</b><br>'+s.min.toFixed(1)+' 至 '+s.max.toFixed(1)+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）</p>'+
+  html+='<p>每坪中位數 <b>'+s.median.toFixed(1)+' 萬元</b><br>'+s.min.toFixed(1)+' 至 '+s.max.toFixed(1)+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）</p>'+parkingNote(s.rows)+
   (floor?'<p>'+floor+' 樓：'+(at?at.count+' 筆，中位數 '+at.median.toFixed(1)+' 萬元':'沒有登錄')+'</p>':'')+
   '<table><tr><th>樓層</th><th>筆數</th><th>萬元／坪</th></tr>'+line('2 至 '+a+' 樓',priceStats(name,tower,2,a))+line(a+1+' 至 '+b+' 樓',priceStats(name,tower,a+1,b))+line(b+1+' 樓以上',priceStats(name,tower,b+1))+'</table>'+
   '<table><tr><th>成交季</th><th>筆數</th><th>萬元／坪</th></tr>'+quarters.map(q=>{
    const rows=s.rows.filter(r=>Math.floor(r[2]/100)+' Q'+Math.ceil(r[2]%100/3)===q)
    return line(q,{count:rows.length,median:middle(rows.map(r=>r[3]))})
   }).join('')+'</table>'+
-  splitTable('棟別',s.rows,r=>tower?'':r[0]&&r[0]+' 棟')+splitTable('房型',s.rows,r=>(/^\d+房/.exec(r[8])||[''])[0])+'<table class="dense"><tr><th>最近成交</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+perPing(r[3])+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table>'
+  splitTable('棟別',s.rows,r=>tower?'':r[0]&&r[0]+' 棟')+splitTable('房型',s.rows,r=>(/^\d+房/.exec(r[8])||[''])[0])+'<table class="dense"><tr><th>最近成交</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+s.rows.slice(-5).reverse().map(r=>'<tr><td>'+month(r[2])+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+unitPrice(r)+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table>'
   if(name==='和宜世界巨星'){
    const part=(label,test)=>{
     const rows=s.rows.filter(test)
@@ -360,10 +366,10 @@ function showPrice(i,part,floor){
   if(later)html+='<p><b class="lotname">預售轉讓價</b></p><table class="dense"><tr><th>轉讓年月</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th><th>原價<br><small>萬</small></th></tr>'+[...later].reverse().map(r=>'<tr><td>'+month(r[0])+'</td><td>'+r[5]+'</td><td>'+r[2]+'</td><td>'+(r[1]?r[1].toFixed(1):'－')+'</td><td>'+r[3].toLocaleString()+'</td><td>'+r[4].toLocaleString()+'</td></tr>').join('')+'</table><small>取自實價登錄備註中寫明日期和金額的換約，車位以原價計，不計入中位數。</small>'
   const aside=(setAside[name]||[]).filter(r=>!tower||r[0]===tower)
   const every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
-  html+='<details><summary>全部 '+every.length+' 筆成交'+(aside.length?'（* '+aside.length+' 筆未計入中位數）':'')+'</summary><table class="dense"><tr><th>年月</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table></details>'
+  html+='<details><summary>全部 '+every.length+' 筆成交'+(aside.length?'（* '+aside.length+' 筆未計入中位數）':'')+'</summary><table class="dense"><tr><th>年月</th><th>戶別</th><th>坪數</th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+unitPrice(r)+'</td><td>'+totalText(r)+'</td></tr>').join('')+'</table></details>'
   if(/艾美|清景麟/.test(name))html+='<p>地上權和所有權住宅不能直接比價。</p>'
  }
- details.innerHTML=html+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次，預售成交約晚 1 個月。單價已扣車位，坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+ details.innerHTML=html+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次，預售成交約晚 1 個月。單價以扣車位為準，「約」為估算，標「含車位」的無法扣除；坪數為扣車位後的建物面積，總價含車位。中位數排除一樓、店面、解約及特殊關係交易。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
 }
 function openDetails(){
@@ -478,7 +484,7 @@ function enterTool(next){
 for(const item of Object.values(tools))item.button.onclick=()=>tool===item?switchLand(false):enterTool(item)
 let priceSort='top'
 // What the price list can be sorted by: title, value of a project
-const highest=(name,column)=>Math.max(...priceStats(name).rows.map(r=>r[column===1?3:5]),...(transfers[name]||[]).map(r=>r[column===1?1:3]))
+const highest=(name,column)=>Math.max(...priceStats(name).rows.map(r=>column===1?r[11]||r[3]:r[5]),...(transfers[name]||[]).map(r=>r[column===1?1:3]))
 const priceSorts={top:['每坪最高價（萬元）',n=>highest(n,1)],median:['每坪中位數（萬元）',n=>priceStats(n).median],dear:['每戶最高總價（萬元）',n=>highest(n,2)],total:['每戶總價中位數（萬元）',n=>priceStats(n).total]}
 const priceText=(kind,name)=>(kind==='top'||kind==='median'?priceSorts[kind][1](name).toFixed(1):wan(priceSorts[kind][1](name)))
 const projectAt=new Map(projects.map((p,i)=>[p[0],i]))

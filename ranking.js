@@ -124,7 +124,7 @@ const moreNames=[]
   const t=x.row,columns=[...columnsOf(0).slice(0,2),...columnsOf(1)]
   details.innerHTML='<button aria-label="關閉">×</button><b>'+cell(x.name)+'</b><p>'+x.d+'・'+(x.house?'透天':'大樓')+'，這個案子還沒畫進細部地圖</p>'+
    '<table class="dense"><tr><th>預售登錄</th>'+columns.map(([h])=>'<th>'+h+'</th>').join('')+'</tr>'+periods.map(([label],k)=>'<tr><td>'+label+'</td>'+columns.map(([,key,show])=>'<td>'+show(x.by[k][key])+'</td>').join('')+'</tr>').join('')+'</table>'+
-   '<p>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</p><button class="go">看'+x.d+'排行</button><small>單價為萬元／坪，已扣車位。總價為萬元，含車位。中位是排在中間那一戶的價格。</small>'+source
+   '<p>最近簽約 '+Math.floor(t[6]/100)+'/'+String(t[6]%100).padStart(2,'0')+'</p><button class="go">看'+x.d+'排行</button><small>單價為萬元／坪，已扣車位（車位沒有分開登記的以估算扣除，最高價照登記）。總價為萬元，含車位。中位是排在中間那一戶的價格。</small>'+source
   openDetails()
   details.querySelector('.go').onclick=()=>showDistrict(x.d)
  }
@@ -143,7 +143,7 @@ const moreNames=[]
    (inside[name]?'<p>已有細部地圖：</p>'+inside[name].map(a=>'<button class="go" data-go="'+a+'">'+areas[a].title.split(' ')[0]+'</button>').join(''):'')+
    (d.years.length?'<table class="dense"><tr><th>預售簽約年</th>'+d.years.map(y=>'<th>'+y[0]+'</th>').join('')+'</tr><tr><td>筆數</td>'+d.years.map(y=>'<td>'+y[1].toLocaleString()+'</td>').join('')+'</tr></table>':'')+
    '<p><b style="font-size:15px">建案排行</b><br>點建案看位置或明細，◆ 在細部地圖上</p><div id="mapRank"></div>'+
-   '<small>單價已扣車位，總價含車位，坪數是中位數，為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。◆ 含預售與成屋成交，其他只有預售。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
+   '<small>單價已扣車位（沒有分開登記的為估算），總價含車位，坪數是中位數，為扣車位後的建物面積。透天單價含土地價值，不能和大樓比。◆ 含預售與成屋成交，其他只有預售。案名中的 □ 是官方檔案遺失的字。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
   openDetails()
   board(details.querySelector('#mapRank'),name)
   for(const b of details.querySelectorAll('[data-go]'))b.onclick=()=>openArea(b.dataset.go)
@@ -178,7 +178,7 @@ const moreNames=[]
    row.innerHTML='<td colspan="5">以下樣本不足 '+enough+' 筆，不列名次</td>'
    few.forEach(item=>add(item,'－'))
   }
-  document.querySelector('#rankNote').textContent=(kind==='pre'?'單位：筆。':'單價為萬元／坪，已扣車位。總價為萬元，含車位。'+(mode?'中位是排在中間那一戶的價格。':'最高是近 1 年最貴的那一筆，大樓不含一樓和店面，透天只算建物 20 至 150 坪的。')+(kind==='house'?'透天單價含土地價值，不能和大樓比。':''))+'點欄位名稱換排序，點行政區看建案，◆ 有細部地圖。內政部實價登錄，登記資料至 '+rankThrough+'，每月自動更新 3 次。已扣解約，單價和總價不含特殊關係交易。預售約晚 1 個月登錄。'
+  document.querySelector('#rankNote').textContent=(kind==='pre'?'單位：筆。':'單價為萬元／坪，已扣車位；沒有分開登記的，中位數用估算扣除，無法估算的照登記，最高價一律照登記。總價為萬元，含車位。'+(mode?'中位是排在中間那一戶的價格。':'最高是近 1 年最貴的那一筆，大樓不含一樓和店面，透天只算建物 20 至 150 坪的。')+(kind==='house'?'透天單價含土地價值，不能和大樓比。':''))+'點欄位名稱換排序，點行政區看建案，◆ 有細部地圖。內政部實價登錄，登記資料至 '+rankThrough+'，每月自動更新 3 次。已扣解約，單價和總價不含特殊關係交易。預售約晚 1 個月登錄。'
  }
  pick.onchange=()=>{
   details.hidden=true
@@ -188,7 +188,7 @@ const moreNames=[]
  }
  const city=board(document.querySelector('#cityRank'))
  fill()
- document.querySelector('#cityNote').textContent='單價為萬元／坪，已扣車位。總價為萬元，含車位。中位是排在中間那一戶的價格。最高是最貴的那一筆，大樓不含一樓和店面，標「轉讓」的是預售屋換約價，取自登錄備註，車位以原價計。◆ 在細部地圖上，含預售與成屋成交；其他建案目前只有預售成交。登記資料至 '+rankThrough+'，每月自動更新 3 次，已扣解約與特殊關係交易。'
+ document.querySelector('#cityNote').textContent='單價為萬元／坪，已扣車位；車位沒有分開登記的，中位數用估算扣除，無法估算的照登記，最高價一律照登記。總價為萬元，含車位。中位是排在中間那一戶的價格。最高是最貴的那一筆，大樓不含一樓和店面，標「轉讓」的是預售屋換約價，取自登錄備註，車位以原價計。◆ 在細部地圖上，含預售與成屋成交；其他建案目前只有預售成交。登記資料至 '+rankThrough+'，每月自動更新 3 次，已扣解約與特殊關係交易。'
  for(const b of document.querySelectorAll('[data-rank]'))b.onclick=()=>{
   for(const c of document.querySelectorAll('[data-rank]')){
    c.setAttribute('aria-pressed',c===b)

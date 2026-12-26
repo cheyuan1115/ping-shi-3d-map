@@ -800,6 +800,8 @@ def quarter_of(end):
 
 # Sales behind each community, filled by build(), and what data/parts.csv knows about them
 KEPT = collections.defaultdict(list)
+# Price per ping without parking by serial number, None when parking cannot be taken out; filled by build() for rank.py
+PRICED = {}
 PARTS = parts.load()
 
 
@@ -946,6 +948,8 @@ def build(rows):
     other = collections.Counter()
     seen = set()
     KEPT.clear()
+    PRICED.clear()
+    shelved = collections.defaultdict(list)
     rows = [r for r in rows if r['編號'] and '建物' in r['交易標的'] or r['檔別'] == 'b']
 
     def is_star(row):
@@ -986,6 +990,7 @@ def build(rows):
         if reason:
             label = '、'.join(str(floor_number(x) or x) for x in re.split('[,，、]', row['移轉層次']) if x) or '－'
             aside[name].append([building, label, month, price, area, total, reason, *extra])
+            shelved[name].append(row)
         else:
             sales[name].append([building, floor, month, price, area, total, '', *extra])
             KEPT[name].append(row)
@@ -1036,6 +1041,18 @@ def build(rows):
                 add(name, row, '', (row['棟及號'], row['移轉層次']))
         else:
             add(name, row, (row['棟及號'] or '?')[0], (row['棟及號'], row['移轉層次']))
+    # Many completed homes are filed with parking inside the price per ping: it is taken out where the community shows what a space costs
+    market = parts.markets(PARTS, KEPT)
+    for table, sources in ((sales, KEPT), (aside, shelved)):
+        for name in table:
+            if name in COMMUNITIES and COMMUNITIES[name].get('house'):
+                continue
+            for line, row in zip(table[name], sources[name]):
+                found = [] if line[1] == 0 else parts.without_parking(name, row, PARTS, market)
+                if found:
+                    PRICED[row['編號']] = found[0]
+                    line += [found[1], line[3]] if found[0] else [found[1]]
+                    line[3] = found[0] or line[3]
     # Homes sold before this file starts (2021), so that older communities are not undercounted
     for name, c in COMMUNITIES.items():
         if c.get('before'):
@@ -1106,6 +1123,7 @@ def main():
     text = ('// Written by tools/update_prices.py. Do not edit by hand.\n'
             '// Row: building, floor, year and month, price per ping excluding parking (10,000 TWD), floor area (ping), total (10,000 TWD). Floor 0 is a whole house.\n'
             '// Then: reason when set aside, unit, rooms, parking price (10,000 TWD, 0 when not split out).\n'
+            '// Then, if parking was filed inside the price: 1 and the filed price per ping when the price here is an estimate without parking, 2 when parking is still in it.\n'
             "const salesThrough='%s/%s/%s'\n" % (through[:4], through[4:6], through[6:]) +
             'const sales={\n' + dump(sales) + '\n}\n'
             '// Rows left out of the medians, with the reason in the last column. Floors are text.\n'

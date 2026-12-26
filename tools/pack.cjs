@@ -76,7 +76,7 @@ function takeSales(part){
  write('sales/'+k+'.js',note+head+'takeSales('+parts(tables,k)+')\n')
  write('past/'+k+'.js',note+'// Sales filed from 2012 to 2020, same columns as in sales/\ntakePast('+json(k)+','+parts(past,k)+')\n')
 }
-// Per project with sales: 1 for houses, then for 2023 on and for the last year: median price per ping, highest, 1 when that was a resold contract,
+// Per project with sales: 1 for houses, then for 2023 on and for the last year: median price per ping, highest as filed, 1 when that was a resold contract,
 // median total, highest total, 1 when resold, number of sales
 const middle=v=>{
  if(!v.length)return 0
@@ -86,7 +86,7 @@ const middle=v=>{
 const top=v=>v.reduce((a,b)=>Math.max(a,b),0),end=Number(all.rankThrough.slice(0,4))*100+Number(all.rankThrough.slice(5,7))
 const summary=Object.entries(all.sales).map(([name,list])=>' '+json(name)+':'+json([all.houses.has(name)?1:0,...[202301,end-99].flatMap(from=>{
  const rows=list.filter(r=>r[2]>=from&&r[3]),sold=(all.transfers[name]||[]).filter(r=>r[0]>=from&&r[1])
- const most=top(rows.map(r=>r[3])),again=top(sold.map(r=>r[1])),dear=top(rows.map(r=>r[5])),more=top(sold.map(r=>r[3]))
+ const most=top(rows.map(r=>r[11]||r[3])),again=top(sold.map(r=>r[1])),dear=top(rows.map(r=>r[5])),more=top(sold.map(r=>r[3]))
  return [middle(rows.map(r=>r[3])),Math.max(most,again),again>most?1:0,middle(rows.map(r=>r[5])),Math.max(dear,more),more>dear?1:0,rows.length]
 })]))
 write('summary.js',note+`// Per project: 1 for houses, then for 2023 on and for the last year: median price per ping, highest, 1 when that was a resold contract,
