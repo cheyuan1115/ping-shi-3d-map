@@ -670,26 +670,28 @@ function focusProject(i){
  controls.update()
  render()
 }
+// 45 degrees down, from the south-west: how an upright screen opens a district
+const slanted=(x,z,far)=>camera.position.set(x-far*.5,far*.707,z+far*.5)
 function overview(top=false){
  selected=-1
  details.hidden=true
  list.value=''
  const ratio=innerWidth/innerHeight
  if(spot){
-  const [,,x,z,reach]=spots[spot],flat=top||ratio<.85,far=flat?Math.max(reach,1500/ratio):reach
+  const [,,x,z,reach]=spots[spot],tall=ratio<.85,far=top||tall?Math.max(reach,1500/ratio):reach
   controls.target.set(x,0,z)
-  camera.position.set(flat?x:x-far*.55,flat?far:far*.62,flat?z+1:z+far*.45)
+  top?camera.position.set(x,far,z+1):tall?slanted(x,z,far):camera.position.set(x-far*.55,far*.62,z+far*.45)
   controls.maxDistance=far*3
   controls.update()
   return
  }
  if(area!=='pingshi'){
   const [x,,z]=areas[area].home
-  top=top||ratio<.85
+  const tall=ratio<.85
   const [low,high,across]={huwei:[2050,2560,2600],east:[3500,5600,4700],west:[4550,4130,6110],north:[5850,4150,7860],south:[7670,12130,10300],coast:[4720,5510,6340],annan:[6200,8300,9400],yongkang:[7700,11900,11400],rende:[9890,15230,13810],gueiren:[11630,17910,16240],shanhua:[6910,10640,12850],xinhua:[9150,14100,15900],xinshi:[7360,11330,14270],anding:[6610,10180,11340],madou:[9770,15050,13780],jiali:[9350,14410,13060],xinying:[8780,13530,14510],guanmiao:[12180,18760,17010],xigang:[8300,12780,11590],qigu:[14280,21990,19940],yanshui:[11110,17120,15520],liuying:[10310,15880,20000],xuejia:[9110,14040,13720],xiaying:[6180,9520,11110],baihe:[12200,18790,22120],houbi:[8800,13560,17070],jiangjun:[7800,12020,15130],yujing:[12260,18880,17120]}[area]
-  const distance=Math.max(top?high:low,top?1700/ratio:across/ratio)
+  const distance=Math.max(top||tall?high:low,top||tall?1700/ratio:across/ratio)
   controls.target.set(x,0,z)
-  camera.position.set(top?x:x-distance*.62,top?distance:distance*.62,top?z+1:z+distance*.42)
+  top?camera.position.set(x,distance,z+1):tall?slanted(x,z,distance):camera.position.set(x-distance*.62,distance*.62,z+distance*.42)
   controls.maxDistance=distance*1.5
   controls.update()
   return
