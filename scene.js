@@ -201,8 +201,12 @@ for(let i=0;i<3;i++){
  for(let z=-298;z<233;z++)ctx.lineTo((i-1)*32+Math.sin(z/40+i)*10,z)
  ctx.stroke()
 }
+// Roads and names drawn so far, for the picture in the report (report.js)
+const paved=new Set(),written=new Map()
 function drawRoads(roads){
- for(const [width,points] of roads){
+ for(const road of roads){
+ const [width,points]=road
+ paved.add(road)
  path(points)
  ctx.strokeStyle='#728b9b'
  ctx.lineWidth=width+2
@@ -221,6 +225,7 @@ function drawRoads(roads){
 }
 drawRoads(district.roads)
 function caption(name,x,z,angle,size){
+ written.set(name+x+'/'+z,[name,x,z])
  ctx.save()
  ctx.translate(x,z)
  ctx.rotate(angle)
