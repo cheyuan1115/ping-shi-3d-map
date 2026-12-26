@@ -75,7 +75,11 @@ const homes={
 }
 takeNotes('core')
 tenure['水雲川']=['所有權','實價登錄 275 筆中有 273 筆移轉土地，另 2 筆未載']
+// On every card of a community: homes, then what the sales and the register tell about the building
 function homeLine(name){
+ return unitLine(name)+(houses.has(name)?'':factLines(name))+registryLine(name)
+}
+function unitLine(name){
  const h=homes[name]
  if(!h)return ''
  if(finished.has(name)){
@@ -299,13 +303,13 @@ function showHouses(i){
  const name=projects[i][0],s=priceStats(name)
  selected=-1
  if(!s){
-  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(!pastReady()?'2021 年起沒有可計入行情的成交。':pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+registryLine(name)+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
+  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+'<p>'+(!pastReady()?'2021 年起沒有可計入行情的成交。':pastSales[name]?'2021 年起沒有可計入行情的成交，以下是更早的紀錄。':'還沒有成交登錄。')+'</p>'+pastSection(name)+'<small>內政部實價登錄，登記資料至 '+salesThrough+'。</small>'
   openDetails()
   return
  }
  const totals=s.rows.map(r=>r[5]),aside=setAside[name]||[],every=[...s.rows,...aside].sort((a,b)=>b[2]-a[2])
  details.innerHTML='<button aria-label="關閉">×</button><b>'+name+'</b>'+tenureLine(name)+homeLine(name)+
- '<p>每戶總價中位數 <b>'+wan(s.total)+' 萬元</b><br>'+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）<br>建物每坪中位數 '+s.median.toFixed(1)+' 萬元</p>'+registryLine(name)+
+ '<p>每戶總價中位數 <b>'+wan(s.total)+' 萬元</b><br>'+wan(Math.min(...totals))+' 至 '+wan(Math.max(...totals))+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）<br>建物每坪中位數 '+s.median.toFixed(1)+' 萬元</p>'+
  '<table class="dense"><tr><th>年月</th><th>門牌</th><th>建物<br><small>坪數</small></th><th>單價<br><small>萬／坪</small></th><th>總價<br><small>萬</small></th></tr>'+every.map(r=>'<tr><td>'+month(r[2])+(r[6]?'<br>* '+r[6]:'')+'</td><td>'+unitText(r)+'</td><td>'+r[4]+'</td><td>'+(r[3]?r[3].toFixed(1):'－')+'</td><td>'+wan(r[5])+'</td></tr>').join('')+'</table>'+
  (aside.length?'<p>* 未計入中位數。</p>':'')+pastSection(name)+'<p>透天含整塊土地，每坪單價不能和大樓直接比較。</p><small>內政部實價登錄，登記資料至 '+salesThrough+'，每月自動更新 3 次。中位數只用 2021 年起的登記，依門牌與完工日歸戶。</small><p><a target="_blank" rel="noopener" href="https://lvr.land.moi.gov.tw/">內政部實價登錄</a></p>'
  openDetails()
@@ -314,7 +318,7 @@ function showHouses(i){
 function registryLine(name){
  const rows=registry[name]
  if(!rows)return ''
- return '<details class="facts"><summary>管委會登記資料</summary>'+rows.slice(0,3).map(([title,blocks,up,down,permit,since])=>'<p>'+(title?'<b class="lotname">'+title+'</b><br>':'')+[blocks&&blocks+' 棟',up&&'地上 '+up+' 層',down&&'地下 '+down+' 層'].filter(Boolean).join('、')+(permit?'<br>使用執照 '+permit:'')+(since?'<br>'+since+' 核准成立':'')+'</p>').join('')+(rows.length>3?'<p>另有 '+(rows.length-3)+' 筆登記。</p>':'')+'<small>'+link('臺南市公寓大廈管理組織清冊','https://data.gov.tw/dataset/120168')+'，2026 年 5 月版，依門牌與名稱對應。</small></details>'
+ return '<details class="facts" open><summary>管委會登記資料</summary>'+rows.slice(0,3).map(([title,blocks,up,down,permit,since])=>'<p>'+(title?'<b class="lotname">'+title+'</b><br>':'')+[blocks&&blocks+' 棟',up&&'地上 '+up+' 層',down&&'地下 '+down+' 層'].filter(Boolean).join('、')+(permit?'<br>使用執照 '+permit:'')+(since?'<br>'+since+' 核准成立':'')+'</p>').join('')+(rows.length>3?'<p>另有 '+(rows.length-3)+' 筆登記。</p>':'')+'<small>'+link('臺南市公寓大廈管理組織清冊','https://data.gov.tw/dataset/120168')+'，2026 年 5 月版，依門牌與名稱對應。</small></details>'
 }
 // Common area, parking prices and management, from the registered sales
 function factLines(name){
@@ -331,7 +335,7 @@ function showPrice(i,part,floor){
  const name=projects[i][0],tower=part?towerOf(name,part):'',s=priceStats(name,tower)
  selected=-1
  let html='<button aria-label="關閉">×</button><b>'+name+(tower?' '+tower+(tower==='公宅'?'':' 棟'):'')+'</b>'+tenureLine(name)+homeLine(name)
- if(!s)html+='<p>官方資料沒有這棟的住宅成交登錄。'+(tenure[name][0]!=='社會住宅'&&part&&part[0]==='公宅'?'社會住宅只租不售。':'')+'</p><p>完工：'+due(i)[1]+'</p>'+registryLine(name)
+ if(!s)html+='<p>官方資料沒有這棟的住宅成交登錄。'+(tenure[name][0]!=='社會住宅'&&part&&part[0]==='公宅'?'社會住宅只租不售。':'')+'</p><p>完工：'+due(i)[1]+'</p>'
  else{
   const top=part?part[6]:Math.max(...projects[i][4].map(p=>p[6])),a=Math.round(top/3),b=Math.round(top*2/3)
   const line=(label,x)=>'<tr><td>'+label+'</td><td>'+(x?x.count:0)+'</td><td>'+(x?x.median.toFixed(1):'－')+'</td></tr>'
@@ -339,7 +343,7 @@ function showPrice(i,part,floor){
   const at=floor?priceStats(name,tower,floor,floor):null
   html+='<p>每坪中位數 <b>'+s.median.toFixed(1)+' 萬元</b><br>'+s.min.toFixed(1)+' 至 '+s.max.toFixed(1)+' 萬元，共 '+s.count+' 筆（'+month(s.rows[0][2])+' 至 '+month(s.rows[s.count-1][2])+'）</p>'+
   (floor?'<p>'+floor+' 樓：'+(at?at.count+' 筆，中位數 '+at.median.toFixed(1)+' 萬元':'沒有登錄')+'</p>':'')+
-  factLines(name)+registryLine(name)+'<table><tr><th>樓層</th><th>筆數</th><th>萬元／坪</th></tr>'+line('2 至 '+a+' 樓',priceStats(name,tower,2,a))+line(a+1+' 至 '+b+' 樓',priceStats(name,tower,a+1,b))+line(b+1+' 樓以上',priceStats(name,tower,b+1))+'</table>'+
+  '<table><tr><th>樓層</th><th>筆數</th><th>萬元／坪</th></tr>'+line('2 至 '+a+' 樓',priceStats(name,tower,2,a))+line(a+1+' 至 '+b+' 樓',priceStats(name,tower,a+1,b))+line(b+1+' 樓以上',priceStats(name,tower,b+1))+'</table>'+
   '<table><tr><th>成交季</th><th>筆數</th><th>萬元／坪</th></tr>'+quarters.map(q=>{
    const rows=s.rows.filter(r=>Math.floor(r[2]/100)+' Q'+Math.ceil(r[2]%100/3)===q)
    return line(q,{count:rows.length,median:middle(rows.map(r=>r[3]))})
