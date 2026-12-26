@@ -225,7 +225,7 @@
   return '<svg viewBox="0 0 690 212" role="img" aria-label="歷年每坪單價，共 '+rows.length+' 筆">'+g+rows.map((r,i)=>'<circle cx="'+X(Math.floor(r[2]/100)+(r[2]%100-.5+((i*7)%11-5)/16)/12).toFixed(1)+'" cy="'+Y(r[3]).toFixed(1)+'" r="4" fill="'+(r[10]===1?'#fff':'#2a78d6')+'" stroke="'+(r[10]===1?'#2a78d6':'#fff')+'" stroke-width="'+(r[10]===1?2:1)+'"><title>'+month(r[2])+'　'+esc(r[7])+'　'+one(r[3])+' 萬／坪</title></circle>').join('')+'</svg>'
  }
  const line=(k,v)=>v?'<dt>'+k+'</dt><dd>'+v+'</dd>':''
- function page(name,picture,school,soil){
+ function page(name,picture,school,soil,places){
   const {i,rows,left,last,kinds,aside,near,land,stops}=gather(name),units=last.map(r=>r[3]).sort((a,b)=>a-b),priced=units.length>=ENOUGH
   const inner=units.length>4?units.slice(1,-1):units,lot=kinds[0],h=homes[name],reg=registry[name]||[],share=facts[name]?.[0],about=last.some(r=>r[10]===1)
   const spaces=last.filter(r=>r[9]||r[10]===1).length*2>=last.length&&last.length?1:0,today=new Date(),stamp=today.getFullYear()+'/'+(today.getMonth()+1)+'/'+today.getDate()
@@ -254,10 +254,10 @@ ${rows.length>2?`<div class="part"><h2>歷年每坪單價</h2>${chart(rows)}<sma
   }).join('')}</tbody></table>${late.length&&before.length?'<p style="margin-top:6px">近兩年 '+late.length+' 筆的中位數是 '+one(mid(late))+' 萬，再前兩年 '+before.length+' 筆是 '+one(mid(before))+' 萬。'+(Math.min(late.length,before.length)<10?'筆數少，成交的樓層與坪數也不同，不能據此斷定漲跌。':'')+'</p>':''}</div>`:''}
 <div><h2>附近個案</h2>${near.length?`<div class="wide"><table><thead><tr><th>個案</th><th>直線距離</th><th class="l">狀態</th><th>近兩年筆數</th><th>單價中位數 萬／坪</th></tr></thead><tbody>${near.map(n=>'<tr><td>'+esc(n.name)+'</td><td>約 '+n.far+' 公尺</td><td class="l">'+esc(n.state)+'</td><td>'+n.count+'</td><td class="k">'+one(n.price)+'</td></tr>').join('')}</tbody></table></div><small>800 公尺內、近兩年至少 3 筆可比較成交的大樓，單價已扣除車位。屋齡、坪數不同，只能看相對位置。${pre.length?'未完工的是預售價，不等於成屋價。':''}${land.length?'產權不同的未列入：'+esc(land.join('、'))+'。':''}</small>`:'<p>800 公尺內沒有近兩年至少 3 筆可比較成交的大樓。</p>'}</div>
 <div class="two"><div class="part"><h2>社區資料</h2><dl>${line('完工',esc(due(i)[1].replace(/已完工.*$/,'').trim()))}${line('戶數',h?wan(h[0])+' 戶'+(h[1]?'，店面 '+h[1]+' 間':''):'')}${line('樓層',reg.length===1&&reg[0][2]?'地上 '+reg[0][2]+' 層'+(reg[0][3]?'、地下 '+reg[0][3]+' 層':''):'地上 '+floors+' 層')}${line('產權',esc(tenure[name]?.[0]))}${line('公設比',share?'約 '+one(share[0])+'%（'+share[1]+' 筆'+(share[1]>1?'中位數':'')+'）':'')}${line('車位',kinds.map(k=>k[0]+'，每位 '+k[2]+' 萬（'+(k[5]?'近 3 年 ':'2021 年起 ')+k[1]+' 筆）').join('<br>'))}${line('管理組織',reg.length?reg[0][5]+' 核准成立'+(reg.length>1?'，共 '+reg.length+' 筆登記':''):'')}${line('使用執照',reg.length===1?esc(reg[0][4]):'')}</dl></div>
-<div class="part"><h2>周邊條件</h2><dl>${school.map(t=>line(t.slice(0,2),esc(t.slice(2).trim())+'（116 學年度學區）')).join('')}${stops.map(([t,far])=>line('捷運',esc(t.replace(/站$/,''))+'站（規劃中），直線約 '+far+' 公尺')).join('')}${storesNear(...middlePoint(i)).slice(0,2).map(s=>line('全聯',esc(s.name.replace('全聯',''))+'，直線約 '+storeDistance(s.far)+(s.since>=202609?'（新登記）':''))).join('')}${line('土壤液化',soil?esc(soil)+'（區域性評估，不代表建築安全與否）':'')}</dl></div></div>
+<div class="part"><h2>周邊條件</h2><dl>${school.map(t=>line(t.slice(0,2),esc(t.slice(2).trim())+'（116 學年度學區）')).join('')}${stops.map(([t,far])=>line('捷運',esc(t.replace(/站$/,''))+'站（規劃中），直線約 '+far+' 公尺')).join('')}${places.filter(([kind,s],k,all)=>s&&all.findIndex(p=>p[0]===kind)===k).map(([kind,s,remark])=>line(kind==='其他超市賣場'?'超市賣場':kind,esc(kind==='全聯'?s.name.replace(/^全聯(台南)?(?=.{2})/,''):s.name)+(kind==='急診醫院'?'（'+remark+'）':'')+(s.far<10?'，旁邊':'，約 '+storeDistance(s.far)))).join('')}${line('土壤液化',soil?esc(soil)+'（區域性評估，不代表建築安全與否）':'')}</dl></div></div>
 <div class="part"><h2>屋主可能會問</h2><ul>${about?'<li><b>「登記的單價和這裡不一樣？」</b> 有些成交沒有把車位分開登記，車位面積也算進去，單價通常會被攤低。扣掉車位後才能互相比較。</li>':''}${pre.some(n=>rows.length&&n.price>mid(late.length?late:rows.map(r=>r[3])))?'<li><b>「附近預售比較貴，我能不能比照？」</b> 預售是未來新屋，付款方式和屋齡都不同，買方通常會拿本社區的成交來比。</li>':''}<li><b>「這些數字準嗎？」</b> ${priced?'參考的是最近 '+units.length+' 筆成交，'+(units.length<8?'樣本不多，':'')+'單一成交就可能影響結果，請以區間為主，開價參考只是推算的起點。':'近兩年成交太少，所以不給開價數字，只整理可查證的資料。'}</li></ul></div>
 <div class="part"><h2>怎麼算的</h2><ul>${priced?'<li>成交參考區間：近兩年最新 '+units.length+' 筆的扣車位單價'+(units.length>4?'，去掉最高與最低各一筆':'')+'，乘以坪數再加車位。</li><li>開價參考：中位單價乘以坪數，加車位，再加上議價空間。</li>':''}<li>不含特殊關係交易與一樓店面${aside?'（本社區 '+aside+' 筆）':''}。</li></ul></div>
-<p class="dim">資料來源：內政部實價登錄、臺南市公寓大廈管理組織清冊（2026 年 5 月版）、市府學區公告、土壤液化潛勢圖、經濟部分公司登記。本報告是公開資料整理，不是不動產估價報告書。</p></section><button id="save" onclick="print()">列印或存成 PDF</button>
+<p class="dim">資料來源：內政部實價登錄、臺南市公寓大廈管理組織清冊（2026 年 5 月版）、市府學區公告、土壤液化潛勢圖、財政部稅籍與經濟部分公司登記、健保署、市府市場與公園清冊。周邊距離為直線。本報告是公開資料整理，不是不動產估價報告書。</p></section><button id="save" onclick="print()">列印或存成 PDF</button>
 <script>
 const $=q=>document.querySelector(q)
 function work(){
@@ -292,7 +292,11 @@ if($('#area')){
   try{
    picture=photograph(projectAt.get(name),name)
   }catch{}
-  const html=page(name,picture,school.filter(t=>/^國[小中]/.test(t)&&!t.includes('查無')),/潛勢/.test(soil)?soil.replace('土壤液化','').trim():'')
+  let places=[]
+  try{
+   places=await placesAround(...middlePoint(projectAt.get(name)))
+  }catch{}
+  const html=page(name,picture,school.filter(t=>/^國[小中]/.test(t)&&!t.includes('查無')),/潛勢/.test(soil)?soil.replace('土壤液化','').trim():'',places)
   tab.document.open()
   tab.document.write(html)
   tab.document.close()

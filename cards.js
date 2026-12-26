@@ -100,24 +100,74 @@
   return all.filter((s,k)=>!k||k<3&&s.far<2000)
  }
  const distance=far=>far<1000?Math.round(far/10)*10+' 公尺':(far/1000).toFixed(1)+' 公里'
- const storeLine=(x,z)=>'<p><b class="lotname">附近全聯</b>'+storesNear(x,z).map(s=>'<br>'+plain(s.name)+'，直線約 '+distance(s.far)+'<small>'+plain(s.address)+(s.since>=202609?'。新登記，是否開始營業請先確認':'')+'</small>').join('')+'<small>依經濟部分公司登記（2026 年 11 月）與市府門牌定位，實際營業以門市為準。</small></p>'
- Object.assign(globalThis,{storesNear,storeLine,storeDistance:distance})
- // The same branches on the map while the card is open
+ // Everyday places (nearby.js) are fetched with the first card
+ let placesAsked=null
+ const places=()=>placesAsked??=addScript('nearby.js?v=20270204a').catch(e=>{
+  placesAsked=null
+  throw e
+ })
+ const nearestOf=(list,x,z)=>list.map(s=>({name:s[0],x:s[1],z:s[2],level:s[3],far:Math.hypot(s[1]-x,s[2]-z)})).sort((a,b)=>a.far-b.far)[0]
+ // Metres to the edge of a park, 0 inside, and the point of the edge that is nearest
+ function toPark([name,ring],x,z){
+  let best={name,far:Infinity},within=false
+  for(let k=0;k<ring.length;k+=2){
+   const [a,b,c,d]=[ring[k],ring[k+1],ring[(k+2)%ring.length],ring[(k+3)%ring.length]],u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1))),px=a+t*u,pz=b+t*v,far=Math.hypot(px-x,pz-z)
+   if(far<best.far)best={name,far,x:px,z:pz}
+   if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)within=!within
+  }
+  return within?{...best,far:0}:best
+ }
+ // What is near a point: [kind, place, remark]. Beyond a kind's reach nothing is said about it
+ function around(x,z){
+  const shop=nearestOf(nearby.conv,x,z),count=nearby.conv.filter(s=>Math.hypot(s[1]-x,s[2]-z)<=500).length,rows=[]
+  const add=(kind,place,reach,remark='')=>rows.push([kind,place&&place.far<=reach?place:null,remark,reach])
+  add('便利商店',shop,2000,count>1?'500 公尺內至少 '+count+' 家':'')
+  storesNear(x,z).slice(0,2).forEach(s=>add('全聯',s,Infinity,s.since>=202609?'新登記，是否開始營業請先確認':''))
+  add('其他超市賣場',nearestOf(nearby.super,x,z),3000)
+  const market=nearestOf(nearby.market,x,z)
+  add('市場',market,3000,market.level?'位置依路名估計':'')
+  add('公園',nearby.park.map(p=>toPark(p,x,z)).sort((a,b)=>a.far-b.far)[0],2000)
+  const doctor=nearestOf(nearby.hospital,x,z)
+  add('急診醫院',doctor,Infinity,doctor.level)
+  return rows
+ }
+ const placeRows=(x,z)=>around(x,z).map(([kind,s,remark,reach])=>'<tr><th>'+kind+'</th><td>'+(s?plain(s.name.replace(/^全聯(台南)?(?=.{2})/,kind==='全聯'?'':'$&'))+(remark?'<br><small>'+remark+'</small>':''):'<small>'+reach/1000+' 公里內沒有核對到</small>')+'</td><td>'+(s?s.far<10?'旁邊':'約 '+distance(s.far):'')+'</td></tr>').join('')
+ const sources='<details class="placeNote"><summary>距離與資料說明</summary><small>距離是直線，不是走路距離。只列兩個來源都對得上的地點，對不上的不列，所以可能還有更近的。店家是登記資料，實際營業以現場為準。'+
+  '便利商店含 7-ELEVEN、全家、萊爾富，不含軍營和校園內的店；其他超市賣場含美廉社、萬家福、樂家康、好市多、愛買。<br>來源：財政部稅籍登記（2026/12/24）、經濟部分公司登記（2026/11）、健保署特約醫院、臺南市公有與民有市場名冊、公園清冊、都市計畫、門牌資料，以及 © OpenStreetMap contributors。</small></details>'
+ let asked=0
+ function storeLine(x,z){
+  const id='places'+ ++asked,fill=html=>{
+   const table=document.getElementById(id)
+   if(table)table.innerHTML=html
+  }
+  places().then(()=>setTimeout(()=>fill(placeRows(x,z))),()=>fill('<tr><td>載入失敗，請關掉卡片再試一次。</td></tr>'))
+  return '<p><b class="lotname">生活機能</b></p><table class="places" id="'+id+'"><tr><td>載入中…</td></tr></table>'+sources
+ }
+ Object.assign(globalThis,{storeLine,placesAround:(x,z)=>places().then(()=>around(x,z)),storeDistance:distance})
+ // The nearest of each kind on the map while the card is open
  const storePins=[],foundBefore=searchPins
  searchPins=()=>[...foundBefore(),...storePins]
  function pinStores(i){
   for(const {label} of storePins)label.remove()
   storePins.length=0
   if(i<0||!projects[i][4].length)return
-  for(const s of storesNear(...middleOf(i))){
-   const label=document.createElement('button')
-   label.className='label store'
-   label.textContent=s.name
-   label.title=s.address
-   label.hidden=true
-   container.append(label)
-   storePins.push({label,beside:true,center:new THREE.Vector3(s.x,30,s.z)})
-  }
+  const [x,z]=middleOf(i)
+  places().then(()=>{
+   if(marked!==i)return
+   const seen=new Set()
+   for(const [kind,s] of around(x,z)){
+    if(!s||s.far>3000||seen.has(kind))continue
+    seen.add(kind)
+    const label=document.createElement('button')
+    label.className='label store'
+    label.textContent=s.name
+    label.title=kind
+    label.hidden=true
+    container.append(label)
+    storePins.push({label,beside:true,center:new THREE.Vector3(s.x,25,s.z)})
+   }
+   render()
+  },()=>{})
  }
  function stationsNear(i){
   const [x,z]=middleOf(i),found=[]
@@ -138,8 +188,9 @@
    labels[marked]?.label.classList?.remove('chosen')
    shell=null
   }
-  if(marked!==i)pinStores(i)
+  const other=marked!==i
   marked=i
+  if(other)pinStores(i)
   plainShell=bare
   if(i<0||!projects[i][4].length)return render()
   shell=new THREE.Group()
