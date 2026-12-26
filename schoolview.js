@@ -1,10 +1,11 @@
 // School zones: ground and roofs in the colour of the school, school names, a list to pick one, and a line in the cards of the projects.
 // schools.js is only fetched when it is needed. x and z in metres; a zone is [basic schools, shared schools, polygons].
-const schoolFile='schools.js?v=20270114e';
+const schoolFile='schools.js?v=c5e3c92e8c';
 (()=>{
  const $=q=>document.querySelector(q)
  const button=$('#school'),panel=$('#schoolPanel'),pickList=$('#schoolList')
- const palette=[0x4fa8ff,0xff7d6b,0x58cf8a,0xc58bff,0xff9fd0,0x35c9d0,0xf2934a,0x9fb4ff,0xa8d65c],sharedColor=0xffe066,otherColor=0x46586a
+ // Neighbouring schools never have the same colour: tools/school_colors.cjs chooses from this palette
+ const palette=[0x2f86ff,0xff4d4d,0x2fd16b,0xa259ff,0xff9f1c,0x19d8e0,0xff7fd0,0xffe03a,0xf4f7fb,0xa8744a],otherColor=0x46586a
  const css=c=>'#'+c.toString(16).padStart(6,'0')
  const levels={elementary:'國小',junior:'國中'}
  const source='https://www.tneast.gov.tw/News_Content.aspx?n=21136&s=8851854'
@@ -101,10 +102,27 @@ const schoolFile='schools.js?v=20270114e';
   group=null
   built=''
  }
- function colorOf(zone){
-  const one=only(zone)
-  if(chosen>=0)return one===chosen?palette[schoolZones[level].schools[chosen][4]]:zone[0].includes(chosen)||zone[1].includes(chosen)?sharedColor:otherColor
-  return one>=0?palette[schoolZones[level].schools[one][4]]:sharedColor
+ const toneOf=i=>palette[schoolZones[level].schools[i][4]]
+ // One colour, or the colours of all schools to choose from: those zones are striped
+ function colorsOf(zone){
+  const all=[...new Set([...zone[0],...zone[1]])]
+  return chosen<0?all.map(toneOf):all.includes(chosen)?[chosen,...all.filter(i=>i!==chosen)].map(toneOf):[otherColor]
+ }
+ // Each kind of zone is a row of a small picture, five wide; the stripes run through ground and roofs alike
+ function stripes(rows,width,opacity){
+  const data=new Uint8Array(rows.length*20)
+  rows.forEach((colors,j)=>{for(let i=0;i<5;i++)data.set([...[16,8,0].map(k=>colors[i%colors.length]>>k&255),255],(j*5+i)*4)})
+  const tones=new THREE.DataTexture(data,5,rows.length)
+  tones.colorSpace=THREE.SRGBColorSpace
+  tones.needsUpdate=true
+  const material=new THREE.MeshBasicMaterial({transparent:opacity<1,opacity,depthWrite:opacity===1,fog:false})
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.tones={value:tones}
+   shader.vertexShader='attribute vec2 kind;varying vec2 vKind;varying float vRun;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvKind=kind;vRun=(position.x+position.z)*.7071/'+width.toFixed(1)+';')
+   shader.fragmentShader='uniform sampler2D tones;varying vec2 vKind;varying float vRun;\n'+shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=texture2D(tones,vec2((floor(mod(vRun,floor(vKind.y+.5)))+.5)/5.,(floor(vKind.x+.5)+.5)/'+rows.length.toFixed(1)+')).rgb;')
+  }
+  material.addEventListener('dispose',()=>tones.dispose())
+  return material
  }
  // What the open area covers, with some of its surroundings
  function reach(){
@@ -125,46 +143,49 @@ const schoolFile='schools.js?v=20270114e';
   const {zones}=schoolZones[level],[x0,z0,x1,z1]=reach()
   const near=([a,b,c,d])=>a<x1&&c>x0&&b<z1&&d>z0
   const mine=zone=>chosen>=0&&(zone[0].includes(chosen)||zone[1].includes(chosen)),shown=zones.filter(zone=>mine(zone)||zone.boxes.some(near))
-  const ground={position:[],color:[]},roofs={position:[],color:[]},edges=[],tint=new THREE.Color()
-  const cap=(to,rings,y,color)=>{
-   tint.setHex(color)
+  const ground={position:[],kind:[]},roofs={position:[],kind:[]},edges=[],kinds=[[otherColor]],kindOf=new Map()
+  const kindAt=zone=>{
+   if(!kindOf.has(zone))kindOf.set(zone,kinds.push(colorsOf(zone))-1)
+   return kindOf.get(zone)
+  }
+  const cap=(to,rings,y,kind)=>{
    const flat=rings.map(points=>points.map(([x,z])=>new THREE.Vector2(x,-z)))
    const all=rings.flat()
    for(const face of THREE.ShapeUtils.triangulateShape(flat[0],flat.slice(1))){
     const [p,q,r]=face.map(i=>all[i]),up=(q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1])<0
     for(const [x,z] of up?[p,q,r]:[p,r,q]){
      to.position.push(x,y,z)
-     to.color.push(tint.r,tint.g,tint.b)
+     to.kind.push(kind,kinds[kind].length)
     }
    }
   }
   for(const zone of shown)zone[2].forEach((rings,i)=>{
    if(!near(zone.boxes[i])&&!mine(zone))return
-   cap(ground,rings.map(clockwise),1,colorOf(zone))
+   cap(ground,rings.map(clockwise),1,kindAt(zone))
    for(const ring of rings)ring.forEach(([x,z],k)=>{
     const [a,b]=ring[(k+1)%ring.length]
     edges.push(x,1.6,z,a,1.6,b)
    })
   })
   let last=null
-  const colorAt=(x,z)=>{
+  const roofKind=(x,z)=>{
    if(!last||!holds(last,x,z))last=shown.find(zone=>holds(zone,x,z))||null
-   return last?colorOf(last):otherColor
+   return last?kindAt(last):0
   }
   const middleOf=points=>[points.reduce((n,p)=>n+p[0],0)/points.length,points.reduce((n,p)=>n+p[1],0)/points.length]
   for(const [height,points] of isWide(area)?wideShapes():[...district.buildings,...greyBuildings.filter(b=>{
    const [x,z]=b[1][0]
    return x>x0&&x<x1&&z>z0&&z<z1
-  })])cap(roofs,[points],height+.35,colorAt(...middleOf(points)))
+  })])cap(roofs,[points],height+.35,roofKind(...middleOf(points)))
   projects.forEach((project,i)=>{
    if(!shows(projectArea(i))||!projectMeshes[i][0].visible)return
-   for(const part of project[4])cap(roofs,[[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>partPoint(part,u*(part[3]/2+.3),v*(part[4]/2+.3)))],part[5]+.4,colorAt(part[1],part[2]))
+   for(const part of project[4])cap(roofs,[[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>partPoint(part,u*(part[3]/2+.3),v*(part[4]/2+.3)))],part[5]+.4,roofKind(part[1],part[2]))
   })
-  for(const [list,opacity] of [[ground,.42],[roofs,1]]){
+  for(const [list,opacity] of [[ground,.5],[roofs,1]]){
    const geometry=new THREE.BufferGeometry()
    geometry.setAttribute('position',new THREE.Float32BufferAttribute(list.position,3))
-   geometry.setAttribute('color',new THREE.Float32BufferAttribute(list.color,3))
-   const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,transparent:opacity<1,opacity,depthWrite:opacity===1,fog:false}))
+   geometry.setAttribute('kind',new THREE.Float32BufferAttribute(list.kind,2))
+   const mesh=new THREE.Mesh(geometry,stripes(kinds,Math.max(28,Math.min(70,(x1-x0)/170)),opacity))
    mesh.renderOrder=opacity<1?1:0
    group.add(mesh)
   }
@@ -206,9 +227,10 @@ const schoolFile='schools.js?v=20270114e';
   }
   pickList.value=chosen
   for(const b of panel.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(b.dataset.level===level))
+  const striped=(...tones)=>'<i class="swatch" style="background:repeating-linear-gradient(135deg,'+tones.map((c,i)=>css(c)+' '+i*4+'px '+(i+1)*4+'px').join()+')"></i>'
   $('#schoolKey').innerHTML=chosen>=0?
-   '<i class="swatch" style="background:'+css(palette[schools[chosen][4]])+'"></i>基本學區　<i class="swatch" style="background:'+css(sharedColor)+'"></i>共同學區':
-   '<i class="swatch" style="background:'+css(sharedColor)+'"></i>共同學區（可選兩所以上）　其他顏色各為一所學校'
+   '<i class="swatch" style="background:'+css(toneOf(chosen))+'"></i>基本學區　'+striped(toneOf(chosen),0xb9c6d2)+'共同學區，另一色是可選的其他學校':
+   '每種顏色是一所學校，相鄰不同色<br>'+striped(palette[0],palette[1])+'條紋是共同學區，條紋色的學校擇一'
  }
  // The district of a school is opened first when it is on the map
  function choose(i,move=true){
